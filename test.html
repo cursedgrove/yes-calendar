@@ -5145,7 +5145,7 @@ function loginSchools() { const v = Object.keys((typeof SY !== 'undefined' && SY
 function importMsg(name, site, r) {
   if (!r) return '';
   if (r.error) return `Couldn't import ${name}'s planner tab: ${r.error}`;
-  if (!r.found) return `No "${name} - ${site}" tab in the planner Sheet yet. Their students come in on their own once that tab exists and they sign in (or press Import from planner).`;
+  if (!r.found) return `No "${name} - ${site}" planner tab yet. Their students will show up once it's added.`;
   return `Imported from "${r.tab}": ${r.students} student${r.students === 1 ? '' : 's'} and ${r.calls} check-in${r.calls === 1 ? '' : 's'}.${r.skipped ? ` ${r.skipped} check-in${r.skipped === 1 ? '' : 's'} with names not on their list were left out.` : ''}`;
 }
 async function importMentorTab(name, site) {
@@ -5203,7 +5203,7 @@ async function openLogins(made) {
   <div class="m-body">
     ${made ? `<div class="pc-card"><div class="muted sm">${made.reset ? 'New passcode' : 'Passcode'} for <b>${esc(made.name)}</b></div><div class="pc-code" id="pc_code">${esc(made.passcode)}</div>
       <div class="row" style="justify-content:center;gap:8px"><button class="btn" id="pc_copy">Copy</button></div>
-      ${made.imported ? `<div class="sm" style="margin:4px 0">${esc(importMsg(made.name, made.imported.site, made.imported))}</div>` : ''}<div class="muted sm">Give this to ${esc(made.name)}. It's only shown now. If it gets lost, just reset it.${made.reset ? ` Their old passcode stopped working and they were signed out everywhere.` : ''}</div></div>` : ''}
+      ${made.imported ? `<div class="sm" style="margin:4px 0">${esc(importMsg(made.name, made.imported.site, made.imported))}</div>` : ''}<div class="muted sm">Give this to ${esc(made.name)} for their first sign-in. They'll make their own password after.${made.reset ? ` Their old password no longer works.` : ''}</div></div>` : ''}
     <h4 style="margin:0">Schools</h4>
     <div class="muted sm">Click a school to see its mentors.</div>
     <div class="lg-list">${sites.map(schoolBlock).join('')}</div>
