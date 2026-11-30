@@ -729,6 +729,11 @@ html[data-skin="japan"] .btn.primary{background:#6e0f0f;border-color:#3d0707;col
 html[data-skin="japan"] .btn.primary:hover{background:#8f1515}
 html[data-skin="japan"] ::selection{background:#8f1515;color:#fff}
 html[data-skin="japan"] .search input{background:#111516;color:var(--text);border:1px solid #2c3334}
+.tp-acc{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.tp-dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--s1);cursor:pointer;padding:0;font-size:11px;color:var(--sub);background:var(--s0);display:inline-flex;align-items:center;justify-content:center;position:relative;flex:none}
+.tp-dot[data-acc=""]{width:auto;border-radius:12px;padding:0 9px}
+.tp-dot.on{outline:2px solid var(--text);outline-offset:2px}
+.tp-own{font-size:15px;font-weight:700;overflow:hidden}.tp-own input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0}
 /* ---- screen-size layer: loaded last so it wins over the look/theme passes ---- */
 html,body{max-width:100%;overflow-x:hidden}
 .topbar{min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
@@ -1781,6 +1786,25 @@ function startDecor(kind, mode) {
 }
 
 /* ---------- the Theme button: pick a look, and whether seasonal decorations move ---------- */
+/* ---------- main color (the blue by default): a few picks plus any color ---------- */
+const ACCENTS = [['', 'Theme color'], ['#1e66f5', 'Blue'], ['#1f4e79', 'Navy'], ['#179299', 'Teal'], ['#40a02b', 'Green'], ['#8839ef', 'Purple'], ['#ea76cb', 'Pink'], ['#fe640b', 'Orange'], ['#d20f39', 'Red'], ['#df8e1d', 'Gold'], ['#5c5f77', 'Gray']];
+function accentRowHTML() {
+  const cur = (S.settings.colors || {}).accent || '';
+  return `<div class="tp-acc">${ACCENTS.map(([c, l]) => `<button type="button" class="tp-dot ${cur === c ? 'on' : ''}" data-acc="${c}" title="${l}" style="${c ? `background:${c}` : ''}">${c ? '' : 'Theme'}</button>`).join('')}<label class="tp-dot tp-own ${cur && !ACCENTS.some(a => a[0] === cur) ? 'on' : ''}" title="Pick any color"><input type="color" class="tp-acc-own" value="${/^#[0-9a-f]{6}$/i.test(cur) ? cur : cssColorHex('--accent')}">+</label></div>`;
+}
+async function setAccent(c) {
+  const cols = { ...(S.settings.colors || {}) };
+  if (c) { cols.accent = c; const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); cols['on-accent'] = (r * 299 + g * 587 + b * 114) / 1000 > 160 ? '#1e1e2e' : '#ffffff'; }
+  else { delete cols.accent; delete cols['on-accent']; }
+  await saveSettings({ colors: cols });
+  $$('#modal [data-acc]').forEach(x => x.classList.toggle('on', x.dataset.acc === (c || '')));
+  $$('#modal .tp-own').forEach(x => x.classList.toggle('on', !!c && !ACCENTS.some(a => a[0] === c)));
+  $$('#modal input[data-col="accent"]').forEach(x => { x.value = cssColorHex('--accent'); });
+}
+function bindAccentRow() {
+  $$('#modal .tp-acc').forEach(row => { row.onclick = e => { const b = e.target.closest('[data-acc]'); if (b) setAccent(b.dataset.acc); }; });
+  $$('#modal .tp-acc-own').forEach(inp => { inp.oninput = () => document.documentElement.style.setProperty('--accent', inp.value); inp.onchange = () => setAccent(inp.value); });
+}
 function openThemePicker() {
   const cur = S.settings.theme, list = ['classic', 'mocha', 'latte', 'seasonal', 'christmas', 'winter', 'spring', 'summer', 'fall', 'halloween', ...(privThemeOK() ? ['japan'] : [])];
   const sw = k => { const v = (THEMES[k] && THEMES[k].v) || (k === 'mocha' ? { topbar: '#181825', base: '#1e1e2e', accent: '#89b4fa' } : k === 'latte' ? { topbar: '#e6e9ef', base: '#eff1f5', accent: '#1e66f5' } : { topbar: '#888', base: '#ddd', accent: '#555' });
@@ -1791,11 +1815,13 @@ function openThemePicker() {
     <div class="tp-grid">${list.map(k => `<button type="button" class="tp-item ${cur === k ? 'on' : ''}" data-tp="${k}">${k === 'seasonal' ? '<span class="tp-sw tp-mix"></span>' : sw(k)}<span>${label(k)}</span></button>`).join('')}</div>
     <div class="field"><span>Seasonal decorations (snow, leaves, petals...)</span>
       <div class="seg tp-decor">${[['animated', 'Animated'], ['still', 'Still'], ['off', 'Off']].map(([v, l]) => `<button type="button" data-dec="${v}" class="${(S.settings.decor || 'animated') === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    <div class="muted sm">More themes and your own colors are in Settings.</div>
+    <div class="field"><span>Main color (buttons, today, highlights)</span>${accentRowHTML()}</div>
+    <div class="muted sm">More colors are in Settings.</div>
   </div>
   <div class="m-foot"><button class="btn primary" data-x>Done</button></div>`, 'sm');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
   $('#modal .tp-grid').onclick = async e => { const b = e.target.closest('[data-tp]'); if (!b) return; await saveSettings({ theme: b.dataset.tp }); $$('#modal [data-tp]').forEach(x => x.classList.toggle('on', x === b)); };
+  bindAccentRow();
   $('#modal .tp-decor').onclick = async e => { const b = e.target.closest('[data-dec]'); if (!b) return; await saveSettings({ decor: b.dataset.dec }); $$('#modal [data-dec]').forEach(x => x.classList.toggle('on', x === b)); };
 }
 function cssColorHex(v) {
@@ -6963,6 +6989,7 @@ function openSettings() {
   <div class="m-body simple-set">
     <h3>Look</h3>
     <div class="set-row"><span>Theme</span><select data-s="theme">${Object.entries(THEMES).filter(([k]) => themeOK(k)).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('')}</select></div>
+    <div class="set-row" style="align-items:flex-start"><span>Main color</span>${accentRowHTML()}</div>
     <details class="set-more" ${S.colorsOpen ? 'open' : ''} ontoggle="S.colorsOpen=this.open"><summary>Colors...</summary>${colorRowsHTML()}</details>
     <div class="set-row"><span>Time</span><select data-s="timeFormat"><option value="12">12 hour</option><option value="24">24 hour</option></select></div>
     <div class="set-row"><span>Week starts</span><select data-s="weekStart" data-num><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></div>
@@ -6990,7 +7017,7 @@ function openSettings() {
   });
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
   $$('#modal [data-copy]').forEach(b => { b.onclick = () => copyText(b.dataset.copy); });
-  bindColorRows();
+  bindColorRows(); bindAccentRow();
   $('#s_notif').onclick = async () => { await Notification.requestPermission(); openSettings(); };
   $('#s_imp').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
