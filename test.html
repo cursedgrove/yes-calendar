@@ -735,6 +735,19 @@ html[data-skin="japan"] .search input{background:#111516;color:var(--text);borde
 .tp-dot.on{outline:2px solid var(--text);outline-offset:2px}
 .tp-own{font-size:15px;font-weight:700;overflow:hidden}.tp-own input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0}
 html[data-skin="iyt"] .topbar{border-bottom:3px solid #ffbc57}
+.more-menu{position:relative;display:inline-block}.more-menu>summary{list-style:none;cursor:pointer}.more-menu>summary::-webkit-details-marker{display:none}
+.more-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:30;background:var(--base);border:1px solid var(--s1);box-shadow:0 4px 14px rgba(0,0,0,.15);display:flex;flex-direction:column;min-width:150px;padding:4px}
+.more-pop .btn{border:0;background:none;text-align:left;justify-content:flex-start;border-radius:0}.more-pop .btn:hover{background:var(--s0)}
+/* a plainer, squarer look (not on Abel's horror theme) */
+html:not([data-skin="japan"]) :is(.m-list,.m-stat,.m-week,.m-away,.tile,.kpi,.m-hero,.set-sec,.rec-box,.note-box,.popover,.search-results,.qbar,.qbar-sm,.upd-bar,.toast,.create,.it-chk,.m-closed,.more-pop,.sw-list,.lg){border-radius:2px}
+html:not([data-skin="japan"]) :is(.btn,.seg,input,select,textarea,.chip,.pill,.iconbtn){border-radius:3px}
+html:not([data-skin="japan"]) .seg button{border-radius:0}
+html:not([data-skin="japan"]) .modal{border-radius:4px}
+html:not([data-skin="japan"]) :is(.team-tbl,.roster-table) td,html:not([data-skin="japan"]) :is(.team-tbl,.roster-table) th{padding:4px 8px}
+html:not([data-skin="japan"]) .team-tbl{font-size:13.5px}
+html:not([data-skin="japan"]) :is(.team-tbl,.roster-table) thead th{border-bottom:2px solid var(--s2)}
+html[data-skin="iyt"] .brand img{display:block;width:24px;height:24px;border-radius:3px}
+html[data-skin="iyt"] .brand{font-weight:800;letter-spacing:.2px;gap:7px}
 /* ---- screen-size layer: loaded last so it wins over the look/theme passes ---- */
 html,body{max-width:100%;overflow-x:hidden}
 .topbar{min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
@@ -950,7 +963,7 @@ html,body{max-width:100%;overflow-x:hidden}
     <section class="sb-sec">
       <div class="sb-head"><span>Calendars</span><button class="iconbtn sm" id="addCalBtn" title="Add calendar">＋</button></div>
       <div id="calList"></div>
-      <label class="cal-row"><input type="checkbox" id="ciToggle"><span class="sw" style="--c:var(--green)"></span><span class="nm">Student check-ins</span></label>
+      <label class="cal-row"><input type="checkbox" id="ciToggle"><span class="sw" style="--c:var(--green)"></span><span class="nm">Pull-outs</span></label>
       <label class="cal-row"><input type="checkbox" id="holToggle"><span class="sw" style="--c:var(--yellow)"></span><span class="nm">US holidays</span></label>
     </section>
     <section class="sb-sec">
@@ -1408,7 +1421,7 @@ async function api(method, path, body = {}) {
       let s = byName.get(k);
       if (!s) {
         if (!body.createMissing) { skipped++; continue; }
-        s = { id: nid(), ...cleanStudent({ name: String(r.name).trim(), mentor: String(body.mentor || ''), active: false, notes: 'Added from a check-in import (not on the roster).' }), created: nowStamp() };
+        s = { id: nid(), ...cleanStudent({ name: String(r.name).trim(), mentor: String(body.mentor || ''), active: false, notes: 'Added from a pull-out import (not on the roster).' }), created: nowStamp() };
         M.students.push(s); byName.set(k, s); created++;
       }
       const outcome = r.outcome === 'reached' ? 'reached' : 'no-show';
@@ -2229,7 +2242,7 @@ function oldRing(v, goal, color) {
 }
 function dayHeaderNote(d, busy) {
   const n = goalN(callsOn(d));
-  return [busy ? fmtDur(busy) + ' busy' : '', n ? `${n} check-in${n > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || '&nbsp;';
+  return [busy ? fmtDur(busy) + ' busy' : '', n ? `${n} pull-out${n > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || '&nbsp;';
 }
 
 function renderMentor() {
@@ -2255,7 +2268,7 @@ function renderMentor() {
   const away = awayList(M().students, M().calls), awayIds = new Map(away.map(x => [x.s.id, x]));
 
   const phoneLinks = s => s.phone ? `<a href="${telHref(s.phone)}" title="Call">${esc(s.phone)}</a>` : '';
-  const acts = s => TEAMV() ? `<div class="ms-acts"><button data-q="reached" title="Log a session for ${esc(s.mentor || 'their mentor')}">Came in</button><button data-q="no-show">Didn't come in</button><button data-mlog title="Log a different day/time">...</button></div>` : `<div class="ms-acts"><button data-q="reached">Came in</button><button data-q="no-show">Didn't come in</button>${isCur ? '<button data-absent title="Absent from school today: move to the next school day (not a no-show)">Absent</button>' : ''}<button data-mlog title="Log a different day/time">...</button></div>`;
+  const acts = s => TEAMV() ? `<div class="ms-acts"><button data-q="reached" title="Log a pull-out for ${esc(s.mentor || 'their mentor')}">Came in</button><button data-q="no-show">Didn't come in</button><button data-mlog title="Log a different day/time">...</button></div>` : `<div class="ms-acts"><button data-q="reached">Came in</button><button data-q="no-show">Didn't come in</button>${isCur ? '<button data-absent title="Absent from school today: move to the next school day (not a no-show)">Absent</button>' : ''}<button data-mlog title="Log a different day/time">...</button></div>`;
   const needRow = s => {
     const tries = (wk.get(s.id) || []).slice().sort((a, b) => a.at.localeCompare(b.at)), lr = lastCall(s.id, c => c.outcome === 'reached');
     const lt = tries[tries.length - 1];
@@ -2267,7 +2280,7 @@ function renderMentor() {
   };
   const doneRow = s => {
     const c = lastCall(s.id, x => x.outcome === 'reached') || lastCall(s.id);
-    return `<div class="ms-row" data-sid="${s.id}"><div class="ms-av" style="--c:${avColor(s.name)}" data-mstu>${esc(initials(s.name))}</div><div class="ms-info" data-mstu><b>${s.flagged ? '<span class="flag">(!)</span> ' : ''}${esc(s.name)}</b><div class="sub">${adminNote(s) ? `<span class="ob note-b" style="--c:var(--yellow)" title="${esc(adminNote(s).note)}">Note</span> ` : ''}<span class="ob" style="--c:${OUT[c.outcome]?.c}">${OUT[c.outcome]?.l}</span> ${fullDay(c.at)}, ${fmtTime(parseD(c.at))}${nextDue(s) ? ` <span class="muted">·</span> <span class="next-pull">Next pull-out: <span class="np">${fmtDateShort(nextDue(s))}</span></span>` : ''}</div></div>${IS_ADMIN ? '' : '<div class="ms-acts"><button data-mlog title="Log another check-in">Log</button></div>'}</div>`;
+    return `<div class="ms-row" data-sid="${s.id}"><div class="ms-av" style="--c:${avColor(s.name)}" data-mstu>${esc(initials(s.name))}</div><div class="ms-info" data-mstu><b>${s.flagged ? '<span class="flag">(!)</span> ' : ''}${esc(s.name)}</b><div class="sub">${adminNote(s) ? `<span class="ob note-b" style="--c:var(--yellow)" title="${esc(adminNote(s).note)}">Note</span> ` : ''}<span class="ob" style="--c:${OUT[c.outcome]?.c}">${OUT[c.outcome]?.l}</span> ${fullDay(c.at)}, ${fmtTime(parseD(c.at))}${nextDue(s) ? ` <span class="muted">·</span> <span class="next-pull">Next pull-out: <span class="np">${fmtDateShort(nextDue(s))}</span></span>` : ''}</div></div>${IS_ADMIN ? '' : '<div class="ms-acts"><button data-mlog title="Log another pull-out">Log</button></div>'}</div>`;
   };
   const days = [...Array(7)].map((_, i) => addDays(ws, i));
   const perDay = days.map(d => goalN(callsOn(d)));
@@ -2281,12 +2294,16 @@ function renderMentor() {
       ${IS_ADMIN && schoolSites().length > 1 ? `<select id="mschool" title="Which school"><option value="">${schoolSites().length > 2 ? 'All schools' : 'Both schools'}</option>${schoolSites().map(x => `<option value="${esc(x)}" ${S.mschool === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
       ${IS_ADMIN ? `<select id="mmentor"><option value="">All mentors</option>${can('own') ? `<option value="__me__" ${ownView() ? 'selected' : ''}>${meLabel()}</option>` : ''}${mentors.filter(m => !sameName(m, adminName())).map(m => `<option value="${esc(m)}" ${S.mmentor === m ? 'selected' : ''}>${esc(mentorLabel(m))}</option>`).join('')}</select>` : ''}
       <span class="spacer"></span>
-      ${TEAMV() ? (can('send') ? '<button class="btn primary" data-mact="send">Send to team</button>' : '') + '<button class="btn" data-mact="coverage" title="Every student, week by week">Coverage</button><button class="btn" data-mact="report" title="A printable report for each mentor">Print report</button>' + (can('sessions') && window.YES_ADMIN?.it ? '<button class="btn" data-mact="attendance" title="Mark IYT students absent from a PowerSchool attendance list">Attendance</button>' : '') + (can('logins') ? '<button class="btn" data-mact="logins">Logins</button>' : '') + (isDirector() ? '<button class="btn" data-mact="overview" title="Progress for every school, and what the admins have been doing">Overview</button>' : '') + (window.YES_ADMIN?.it && !itAsAdmin() ? '<button class="btn" data-mact="ittools">IT tools</button>' : '') : `<button class="btn primary" data-mact="add">Add student</button>
+      ${TEAMV() ? (can('send') ? '<button class="btn primary" data-mact="send">Send to team</button>' : '') + (can('logins') ? '<button class="btn" data-mact="logins">Logins</button>' : '') + `<button class="btn" data-mact="roster">Roster (${M().students.length})</button>` + '<button class="btn" data-mact="report">Print report</button>' + (window.YES_ADMIN?.it && !itAsAdmin() ? '<button class="btn" data-mact="ittools">IT tools</button>' : '')
+        + `<details class="more-menu"><summary class="btn">More ▾</summary><div class="more-pop">`
+        + '<button class="btn" data-mact="coverage">Coverage</button>' + (isDirector() ? '<button class="btn" data-mact="overview">Overview</button>' : '') + (can('sessions') && window.YES_ADMIN?.it ? '<button class="btn" data-mact="attendance">Attendance</button>' : '')
+        + '<button class="btn" data-mact="goals">Goals</button><button class="btn" data-mact="csv">Export week</button></div></details>'
+      : `<button class="btn primary" data-mact="add">Add student</button>
       <button class="btn" data-mact="planner">Import planner</button>
-      <button class="btn" data-mact="import">Paste roster</button>`}
+      <button class="btn" data-mact="import">Paste roster</button>
       <button class="btn" data-mact="roster">Roster (${M().students.length})</button>
       <button class="btn" data-mact="goals">Goals</button>
-      <button class="btn" data-mact="csv" title="Download this week's check-ins as a spreadsheet">Export week</button>
+      <button class="btn" data-mact="csv" title="Download this week's pull-outs">Export week</button>`}
     </div>
     ${M().students.length && isCur ? quickBar('main') : ''}
     ${!M().students.length && TEAMV() ? `<div class="m-hero"><h2>Mentoring</h2><p class="muted">${S.mmentor ? `${esc(S.mmentor)} has no students synced yet.` : 'No mentors have synced yet. Make their passcodes under Logins, and their students show up here once they sign in.'}</p></div>` : ''}
@@ -2300,7 +2317,7 @@ function renderMentor() {
       <div class="m-stat ${isCur && gLeft <= 1 ? 'g-soon' : ''}"><div><div class="lbl">Grade check-ins due</div><div class="big">${DAYS[gDue.getDay()]} ${MONTHS_S[gDue.getMonth()]} ${gDue.getDate()}</div><div class="muted sm">${isCur ? (gLeft === 0 ? 'today' : gLeft === 1 ? 'tomorrow' : 'in ' + gLeft + ' days') : ''} · every ${+mset().gradeEvery || 14} days</div>${mset().gradeLast ? `<div class="muted sm">Last done ${fmtDateShort(parseD(mset().gradeLast))}</div>` : ''}${isCur && !IS_ADMIN ? (gradeRecent() ? `<div class="g-ok">✓ Completed ${fmtDateShort(gradeRecent())} <button class="linkbtn sm" id="gUndoBtn" title="Mark them not done">Undo</button></div>` : '<button class="btn sm primary" id="gDoneBtn" style="margin-top:4px">✓ I did grade check-ins</button>') : ''}</div></div>
       ${!hasGoal ? '' : ''}<div class="m-stat" ${hasGoal ? '' : 'hidden'}><div><div class="lbl">Goal streak</div><div class="big">${streak()}<span class="muted" style="font-size:15px"> day${streak() === 1 ? '' : 's'}</span></div><div class="muted sm">school days in a row with ${+mset().dailyGoal} ${mset().countMode === 'reached' ? 'who came in' : 'students pulled out'}</div></div></div>
     </div>
-    <div class="m-week"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b style="font-size:13px">Check-ins per day</b><span class="muted sm">${hasGoal ? `goal: ${st.dailyGoal}/day` : ''}</span></div>
+    <div class="m-week"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b style="font-size:13px">Pull-outs per day</b><span class="muted sm">${hasGoal ? `goal: ${st.dailyGoal}/day` : ''}</span></div>
       <div class="m-days">${st.dailyGoal ? `<div class="goal-line" style="bottom:calc(${st.dailyGoal / maxDay * 100}% * 0.78 + 22px)"></div>` : ''}${days.map((d, i) => { const v = perDay[i]; return `<div class="m-day ${v >= st.dailyGoal && v ? 'met' : v ? 'part' : ''} ${sameDay(d, today) ? 'today' : ''}" title="${fmtDateShort(d)}: ${v}"><span>${v || ''}</span><div class="b" style="height:${v / maxDay * 78}%"></div><span>${closedOn(d) ? 'closed' : DAYS[d.getDay()] + ' ' + d.getDate()}</span></div>`; }).join('')}</div></div>
     ${away.length && M().students.length ? `<div class="m-away"><div class="row" style="justify-content:space-between;align-items:baseline"><b>Haven't come in for 2+ weeks <span class="muted">(${away.length})</span></b><span class="muted sm">school days only · closed weeks don't count</span></div>
       <div class="away-chips">${away.map(x => `<button class="away-chip" data-sid="${x.s.id}" data-mstu title="${esc(awayTitle(x))}">${esc(x.s.name)}${IS_ADMIN && !S.mmentor && x.s.mentor ? ` <span class="muted">· ${esc(x.s.mentor)}</span>` : ''} <span class="aw">${awayText(x)}</span></button>`).join('')}</div></div>` : ''}
@@ -2308,7 +2325,7 @@ function renderMentor() {
       <div class="m-list"><h3><span>${st.openDays === 0 ? 'Still due (room closed this week)' : 'Due this week'} <span class="muted">(${need.length})</span></span></h3>${need.map(needRow).join('') || `<div class="m-empty">${active.length ? (q ? 'No matches' : 'Nobody else is due this week.') : 'No students yet'}</div>`}</div>
       <div class="m-list"><h3><span>Up to date <span class="muted">(${done.length})</span></span></h3>${done.map(doneRow).join('') || '<div class="m-empty">Nobody yet</div>'}</div>
     </div>
-    <div class="m-list m-log"><h3><span>This week's check-ins <span class="muted">(${log.length})</span></span></h3>${log.map(c => { const s = stuById(c.student_id); return `<div class="ms-row" data-cid="${c.id}"><span class="muted sm">${DAYS[parseD(c.at).getDay()]} ${fmtTime(parseD(c.at))}</span><div class="ms-info" data-medit><b>${esc(s?.name || 'Removed student')}</b><div class="sub"><span class="ob" style="--c:${OUT[c.outcome]?.c}">${OUT[c.outcome]?.l}</span></div></div><div class="ms-acts">${c.outcome === 'no-show' && !TEAMV() ? '<button data-mswap title="Someone else came in instead">Swap</button>' : ''}<button data-medit>Edit</button><button data-mdel>Delete</button></div></div>`; }).join('') || '<div class="m-empty">Nothing logged this week</div>'}</div>
+    <div class="m-list m-log"><h3><span>This week's pull-outs <span class="muted">(${log.length})</span></span></h3>${log.map(c => { const s = stuById(c.student_id); return `<div class="ms-row" data-cid="${c.id}"><span class="muted sm">${DAYS[parseD(c.at).getDay()]} ${fmtTime(parseD(c.at))}</span><div class="ms-info" data-medit><b>${esc(s?.name || 'Removed student')}</b><div class="sub"><span class="ob" style="--c:${OUT[c.outcome]?.c}">${OUT[c.outcome]?.l}</span></div></div><div class="ms-acts">${c.outcome === 'no-show' && !TEAMV() ? '<button data-mswap title="Someone else came in instead">Swap</button>' : ''}<button data-medit>Edit</button><button data-mdel>Delete</button></div></div>`; }).join('') || '<div class="m-empty">Nothing logged this week</div>'}</div>
   </div>`;
   $('#main').innerHTML = h;
   const root = $('.mentor');
@@ -2320,6 +2337,7 @@ function renderMentor() {
   $('#mhelp')?.addEventListener('change', e => setHelp(e.target.value));
   root.onclick = async e => {
     const a = e.target.closest('[data-mact]')?.dataset.mact;
+    if (a) $$('.more-menu[open]').forEach(d => d.removeAttribute('open'));
     if (a === 'add') return openStudent(null);
     if (a === 'import') return openImport();
     if (a === 'planner') return openPlannerImport();
@@ -2451,7 +2469,7 @@ async function quickLog(sid, outcome) {
   const c = await api('POST', 'calls', { student_id: sid, at: ymdhm(new Date()), method: 'in-person', contact: 'student', outcome, notes: '' });
   await reload();
   const nd = outcome === 'reached' ? nextDue(stuById(sid)) : null;
-  toast(`Logged ${s.name}: ${OUT[outcome].l.toLowerCase()}${nd ? ` · next check-in ${fmtDateShort(nd)}` : ''}`, { undo: async () => { await api('DELETE', 'calls/' + c.id); reload(); } });
+  toast(`Logged ${s.name}: ${OUT[outcome].l.toLowerCase()}${nd ? ` · next pull-out ${fmtDateShort(nd)}` : ''}`, { undo: async () => { await api('DELETE', 'calls/' + c.id); reload(); } });
   celebrate(before);
   if (outcome === 'no-show') openSwap(c);   // easy to log who came instead and give them a new date
   
@@ -2465,21 +2483,21 @@ function celebrate(before) {
 async function deleteCall(cid) {
   const c = clone(M().calls.find(x => x.id === cid));
   await api('DELETE', 'calls/' + cid); await reload();
-  toast('Check-in deleted', { undo: async () => { await api('POST', 'calls', c); reload(); } });
+  toast('Pull-out deleted', { undo: async () => { await api('POST', 'calls', c); reload(); } });
 }
 async function scheduleCall(s) {
   let cal = S.calendars.find(c => /mentor/i.test(c.name));
   if (!cal) { cal = await api('POST', 'calendars', { name: 'Mentoring', color: '#cba6f7' }); await reload(); }
   const desc = '';
   const st = nextSlot();
-  openEditor({ start: st, end: addMin(st, 15), preset: { title: `Check-in: ${s.name}`, calendar_id: cal.id, description: desc } });
+  openEditor({ start: st, end: addMin(st, 15), preset: { title: `Pull-out: ${s.name}`, calendar_id: cal.id, description: desc } });
 }
 
 function openLog({ sid = null, call = null, preset = {} } = {}) {
   const c = call || { student_id: sid, at: ymdhm(new Date()), method: 'in-person', contact: 'student', outcome: 'reached', notes: '', ...preset };
   const studs = M().students.filter(s => s.active !== false || s.id === c.student_id).sort((a, b) => a.name.localeCompare(b.name));
   if (!studs.length) return toast('Add a student first');
-  openModal(`<div class="m-head"><h2>${call ? 'Edit check-in' : 'Log a check-in'}</h2><button class="iconbtn" data-x>✕</button></div>
+  openModal(`<div class="m-head"><h2>${call ? 'Edit pull-out' : 'Log a pull-out'}</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body">
     <label class="field"><span>Student</span><select id="l_stu">${studs.map(s => `<option value="${s.id}" ${s.id === c.student_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
     <div class="row"><label class="field"><span>Date</span><input type="date" id="l_d" value="${c.at.slice(0, 10)}"></label><label class="field"><span>Time</span><input type="time" id="l_t" value="${c.at.slice(11, 16)}"></label></div>
@@ -2494,7 +2512,7 @@ function openLog({ sid = null, call = null, preset = {} } = {}) {
     const before = goalN(callsOn(new Date()));
     try { if (call) await api('PUT', 'calls/' + call.id, body); else await api('POST', 'calls', body); } catch (e) { return toast(e.message); }
     closeModal(); await reload();
-    if (!call) { const nd = body.outcome === 'reached' ? nextDue(stuById(body.student_id)) : null; toast(`Check-in logged${nd ? ` · next one ${fmtDateShort(nd)}` : ''}`); celebrate(before); }
+    if (!call) { const nd = body.outcome === 'reached' ? nextDue(stuById(body.student_id)) : null; toast(`Pull-out logged${nd ? ` · next one ${fmtDateShort(nd)}` : ''}`); celebrate(before); }
   };
   $('#modal [data-save]').onclick = save;
   $('#modal').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); } };
@@ -2619,9 +2637,9 @@ function openStudent(s) {
     <label class="field"><span>Call in every ___ days (blank = ${mset().everyDays}, your default)</span><input id="s_every" type="number" min="1" max="90" value="${esc(s.every || '')}" style="width:110px"></label>
     <label class="field"><span>Notes</span><textarea id="s_notes" placeholder="">${esc(s.notes)}</textarea></label>
     <div class="row"><label class="row" style="gap:6px"><input type="checkbox" id="s_flag" ${s.flagged ? 'checked' : ''}> Needs follow up</label><label class="row" style="gap:6px"><input type="checkbox" id="s_active" ${s.active !== false ? 'checked' : ''}> Active</label></div>
-    ${isNew ? '' : `<div class="field"><span>History: pulled out ${hist.length} time${hist.length === 1 ? '' : 's'}, came in ${reached}${nextDue(s) ? ` · next check-in ${fmtDateShort(nextDue(s))}${dueText(nextDue(s)) !== fmtDateShort(nextDue(s)) ? ` (${dueText(nextDue(s))})` : ''}` : ''}</span><div class="hist">${hist.map(c => `<div><b>${fmtDateShort(parseD(c.at))} ${fmtTime(parseD(c.at))}</b> · <span class="ob" style="--c:${OUT[c.outcome]?.c}">${OUT[c.outcome]?.l}</span></div>`).join('') || '<span class="muted sm">Nothing yet</span>'}</div></div>`}
+    ${isNew ? '' : `<div class="field"><span>History: pulled out ${hist.length} time${hist.length === 1 ? '' : 's'}, came in ${reached}${nextDue(s) ? ` · next pull-out ${fmtDateShort(nextDue(s))}${dueText(nextDue(s)) !== fmtDateShort(nextDue(s)) ? ` (${dueText(nextDue(s))})` : ''}` : ''}</span><div class="hist">${hist.map(c => `<div><b>${fmtDateShort(parseD(c.at))} ${fmtTime(parseD(c.at))}</b> · <span class="ob" style="--c:${OUT[c.outcome]?.c}">${OUT[c.outcome]?.l}</span></div>`).join('') || '<span class="muted sm">Nothing yet</span>'}</div></div>`}
   </div>
-  <div class="m-foot">${isNew ? '' : '<button class="btn danger left" data-del>Delete</button><button class="btn" data-sched>Schedule check-in</button><button class="btn" data-log>Log check-in</button>'}<button class="btn" data-x>Cancel</button><button class="btn primary" data-save>Save</button></div>`, 'lg');
+  <div class="m-foot">${isNew ? '' : '<button class="btn danger left" data-del>Delete</button><button class="btn" data-sched>Schedule pull-out</button><button class="btn" data-log>Log pull-out</button>'}<button class="btn" data-x>Cancel</button><button class="btn primary" data-save>Save</button></div>`, 'lg');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
   const body = () => ({ name: $('#s_name').value, grade: $('#s_grade').value, phone: $('#s_phone').value, idnum: $('#s_idnum').value, period: $('#s_period').value, classes: $('#s_classes').value, room: $('#s_room').value, teacher: $('#s_teacher').value, email: $('#s_email').value, school: $('#s_school').value, mentor: $('#s_mentor').value, every: $('#s_every').value, notes: $('#s_notes').value, flagged: $('#s_flag').checked, active: $('#s_active').checked });
   const save = async () => {
@@ -2714,14 +2732,14 @@ function openRoster(keepSel) {
     work(`${label} set to "${v || '(empty)'}"`, s => api('PUT', 'students/' + s.id, { ...s, [k]: k === 'every' ? (v ? +v : '') : v }));
   };
   $('#modal [data-rscsv]').onclick = () => {
-    const rows = [['Name', 'Grade', 'Student ID', 'Period', 'Class', 'Room', 'Teacher', 'Phone', 'Email', 'School', 'Mentor', 'Active', 'Priority', 'Last came in', 'Next check-in', 'Notes']];
+    const rows = [['Name', 'Grade', 'Student ID', 'Period', 'Class', 'Room', 'Teacher', 'Phone', 'Email', 'School', 'Mentor', 'Active', 'Priority', 'Last came in', 'Next pull-out', 'Notes']];
     for (const s of chosen()) { const lr = lastCall(s.id, c => c.outcome === 'reached'); rows.push([s.name, s.grade, s.idnum || '', s.period || '', s.classes || '', s.room || '', s.teacher || '', s.phone, s.email, s.school, s.mentor, s.active !== false ? 'Yes' : 'No', s.flagged ? 'Yes' : '', lr ? lr.at.replace('T', ' ') : '', nextDue(s) ? ymd(nextDue(s)) : 'now', s.notes]); }
     downloadText(`roster-selected-${chosen().length}.csv`, rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv');
   };
   $('#modal [data-rsdel]').onclick = async () => {
     const go = chosen().filter(editable); if (!go.length) return toast("Those students can only be changed on their mentor's calendar.");
     const ids = new Set(go.map(s => s.id)), calls = Mall().calls.filter(c => ids.has(c.student_id));
-    if (!confirm(`Delete ${go.length} student${go.length === 1 ? '' : 's'}${calls.length ? ` and their ${calls.length} check-in${calls.length === 1 ? '' : 's'}` : ''}? You can undo right after.`)) return;
+    if (!confirm(`Delete ${go.length} student${go.length === 1 ? '' : 's'}${calls.length ? ` and their ${calls.length} pull-out${calls.length === 1 ? '' : 's'}` : ''}? You can undo right after.`)) return;
     const keep = go.map(s => clone(s)), keepCalls = calls.map(c => clone(c));
     for (const s of go) { try { await api('DELETE', 'students/' + s.id); } catch { /* already gone */ } }
     sel.clear(); await reload(); openRoster();
@@ -2735,7 +2753,7 @@ function openRoster(keepSel) {
   $('#modal [data-add]').onclick = () => openStudent(null);
   $('#modal [data-imp]').onclick = () => openImport();
   $('#modal [data-csv]').onclick = () => {
-    const rows = [['Name', 'Grade', 'Student ID', 'Period', 'Class', 'Room', 'Teacher', 'Phone', 'Email', 'School', 'Mentor', 'Active', 'Priority', 'Last came in', 'Next check-in', 'Notes']];
+    const rows = [['Name', 'Grade', 'Student ID', 'Period', 'Class', 'Room', 'Teacher', 'Phone', 'Email', 'School', 'Mentor', 'Active', 'Priority', 'Last came in', 'Next pull-out', 'Notes']];
     for (const s of list) { const lr = lastCall(s.id, c => c.outcome === 'reached'); rows.push([s.name, s.grade, s.idnum || '', s.period || '', s.classes || '', s.room || '', s.teacher || '', s.phone, s.email, s.school, s.mentor, s.active !== false ? 'Yes' : 'No', s.flagged ? 'Yes' : '', lr ? lr.at.replace('T', ' ') : '', nextDue(s) ? ymd(nextDue(s)) : 'now', s.notes]); }
     downloadText('roster.csv', rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv');
   };
@@ -2844,10 +2862,10 @@ function openImport() {
   $('#modal [data-go]').onclick = async () => {
     const ci = parseCheckins($('#i_txt').value);
     if (ci) {
-      if (!ci.length) return toast('No check-ins found in that file');
+      if (!ci.length) return toast('No pull-outs found in that file');
       const res = await api('POST', 'calls-import', { rows: ci, createMissing: true });
       closeModal(); await reload();
-      return toast(`Imported ${res.imported} check-ins${res.created ? ` · ${res.created} students not on the roster were added as inactive` : ''}${res.skipped ? ` · ${res.skipped} skipped (already there)` : ''}`, { duration: 10000 });
+      return toast(`Imported ${res.imported} pull-outs${res.created ? ` · ${res.created} students not on the roster were added as inactive` : ''}${res.skipped ? ` · ${res.skipped} skipped (already there)` : ''}`, { duration: 10000 });
     }
     let rows = parseRoster($('#i_txt').value);
     if (!rows.length) return toast('No students found in that text');
@@ -2937,7 +2955,7 @@ function teamCard(ws, we) {
   const totRow = names.length > 1 ? `<tr class="sb-tot"><td>Whole team</td><td>${tot.st}</td><td>${tot.pulls} <span class="muted sm">(${tot.came} came)</span></td><td>${rateCell(pct(tot.came, tot.pulls))}</td><td>${tot.upd}/${tot.st} <span class="muted sm">(${pct(tot.upd, tot.st) ?? 0}%)</span></td><td>${tot.away ? `<b style="color:var(--red)">${tot.away}</b>` : '0'}</td><td></td><td></td></tr>` : '';
   const wkLabel = sameDay(ws, startOfWeek(new Date())) ? 'this week' : `week of ${fmtDateShort(ws)}`;
   return `<div class="card team-card"><div class="row" style="justify-content:space-between"><h4 style="margin:0">Team scoreboard · ${wkLabel}</h4><span class="row" style="gap:6px">${S.mmentor ? '<button class="btn sm" data-tmall>Show everyone</button>' : ''}<button class="btn sm" data-mact="coverage">Coverage grid</button></span></div><p class="muted sm" style="margin:4px 0 8px">${note}</p>
-  <div style="overflow-x:auto"><table class="team-tbl sb"><thead><tr><th>Mentor</th><th>Students</th><th>Pull-outs</th><th title="Of this week's pull-outs, how many students came in">Came-in rate</th><th title="Students who don't need another check-in this week">Up to date</th><th title="Students who haven't come in for 2+ school weeks">Not seen 2+ wks</th><th>Last pull-out</th><th>Last synced</th></tr></thead><tbody>${rows}${totRow}</tbody></table></div>
+  <div style="overflow-x:auto"><table class="team-tbl sb"><thead><tr><th>Mentor</th><th>Students</th><th>Pull-outs</th><th title="Of this week's pull-outs, how many students came in">Came-in rate</th><th title="Students who don't need another pull-out this week">Up to date</th><th title="Students who haven't come in for 2+ school weeks">Not seen 2+ wks</th><th>Last pull-out</th><th>Last synced</th></tr></thead><tbody>${rows}${totRow}</tbody></table></div>
   <div class="muted sm" style="margin-top:6px">Click a mentor to see just theirs.</div></div>`;
 }
 /* ---------- admin: coverage grid, every student week by week ---------- */
@@ -3362,7 +3380,7 @@ async function ovAdmins(el) {
   if (!el.isConnected || el.dataset.tab !== 'admins') return;   // closed or moved to another tab while loading
   const wk = ymd(addDays(new Date(), -7)), thisWk = ymd(startOfWeek(new Date()));
   const roleTxt = { main: 'Main admin', admin: 'Admin', director: 'Director' };
-  const PL = { sessions: 'sessions', send: 'Send to team', notes: 'notes', logins: 'logins', own: 'own students' };
+  const PL = { sessions: 'pull-outs', send: 'Send to team', notes: 'notes', logins: 'logins', own: 'own students' };
   const SCH = Object.keys(d.schools || {}).sort(), schName = k => (d.schools[k] || k).replace(/ High School$/, '');
   const m = d.msg, others = d.admins.filter(a => a.role !== 'director');
   el.innerHTML = `<div class="card ov-msg"><b>Message to the admins</b>
@@ -4250,6 +4268,7 @@ const errSpot = err => {
 };
 addEventListener('error', e => { if (e && e.message && !/ResizeObserver|Script error/.test(e.message)) reportError('page', e.message + (errSpot(e.error) || (e.lineno ? ` (line ${e.lineno})` : ''))); });
 addEventListener('unhandledrejection', e => { const r = e && e.reason; reportError('page', r && r.message ? r.message + errSpot(r) : r); });
+document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('.more-menu')) $$('.more-menu[open]').forEach(d => d.removeAttribute('open')); });   // the More menu closes when you click elsewhere
 /* ---------- problem reports: the steps right before a problem, plus a picture of the screen, sent to IT ---------- */
 const STEPS = [];
 function step(kind, what) {
@@ -4360,7 +4379,7 @@ if (window.YES_ADMIN) {
     if (!isNew && !(m && (method === 'PUT' || method === 'DELETE'))) return apiLocal(method, path, body);
     const old = m ? Mall().calls.find(c => c.id === +m[1]) : null, st = stuAny(isNew ? +body.student_id : old && old.student_id);
     if (!st || !st.src || !syncOn() || syncCfg().role !== 'boss') return apiLocal(method, path, body);   // the admin's own students sync like a mentor's
-    if (typeof can === 'function' && !can('sessions')) { toast("You can't change mentors' sessions."); throw new Error("You don't have access to change mentors' sessions."); }
+    if (typeof can === 'function' && !can('sessions')) { toast("You can't change mentors' pull-outs."); throw new Error("You can't change mentors' pull-outs."); }
     const c = { ...(old || {}), ...(body || {}) };
     const req = { action: 'admin-call', student: st.name, by: st.src || '', date: String(c.at).slice(0, 10), time: String(c.at).slice(11, 16), result: c.outcome };
     if (old) { req.oldDate = old.at.slice(0, 10); req.oldTime = old.at.slice(11, 16); }
@@ -5175,7 +5194,7 @@ function importMsg(name, site, r) {
   if (!r) return '';
   if (r.error) return `Couldn't import ${name}'s planner tab: ${r.error}`;
   if (!r.found) return `No "${name} - ${site}" planner tab yet. Their students will show up once it's added.`;
-  return `Imported from "${r.tab}": ${r.students} student${r.students === 1 ? '' : 's'} and ${r.calls} check-in${r.calls === 1 ? '' : 's'}.${r.skipped ? ` ${r.skipped} check-in${r.skipped === 1 ? '' : 's'} with names not on their list were left out.` : ''}`;
+  return `Imported from "${r.tab}": ${r.students} student${r.students === 1 ? '' : 's'} and ${r.calls} pull-out${r.calls === 1 ? '' : 's'}.${r.skipped ? ` ${r.skipped} pull-out${r.skipped === 1 ? '' : 's'} with names not on their list were left out.` : ''}`;
 }
 async function importMentorTab(name, site) {
   try {
@@ -5216,7 +5235,7 @@ async function openLogins(made) {
   const mentorRow = (n, site) => {
     const u = userOf(n);
     return `<div class="lg-m" data-n="${esc(n)}" data-site="${esc(site || '')}"><div><b>${esc(n)}</b> <span class="muted sm">${u ? `passcode made ${esc(syncWhen(u.made))} · ${u.devices ? `signed in on ${u.devices} device${u.devices > 1 ? 's' : ''}` : 'not signed in yet'}` : 'no passcode yet'}</span></div>
-      <span class="lg-acts">${u ? `${site ? '<button class="btn sm" data-a="imp" title="Bring in their students and check-ins from their planner tab again">Import from planner</button>' : ''}<button class="btn sm" data-a="reset" title="Make a new passcode. The old one stops working.">Reset passcode</button><button class="btn sm" data-a="out" title="Sign them out on every computer">Sign out</button><button class="btn sm" data-a="del">Remove</button>`
+      <span class="lg-acts">${u ? `${site ? '<button class="btn sm" data-a="imp" title="Bring in their students and pull-outs from their planner tab again">Import from planner</button>' : ''}<button class="btn sm" data-a="reset" title="Make a new passcode. The old one stops working.">Reset passcode</button><button class="btn sm" data-a="out" title="Sign them out on every computer">Sign out</button><button class="btn sm" data-a="del">Remove</button>`
         : `<button class="btn sm primary" data-a="make">Make passcode</button>`}</span></div>`;
   };
   const schoolBlock = site => {
@@ -5403,7 +5422,7 @@ async function itAdminTab(el, shown = '') {
     <h4>See it as the admin does</h4>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="ad_as">Switch to the admin's view</button><button class="btn primary" id="ad_asdir">Switch to the director's view</button><span class="muted sm">See it the way they do. The bar at the top switches back.</span></div>
     <h4>${esc(main)}'s students</h4>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><span>${mine.length} student${mine.length === 1 ? '' : 's'} · ${sess.length} session${sess.length === 1 ? '' : 's'}${last ? ' · last on ' + esc(fmtDateShort(parseD(last.slice(0, 10)))) : ''}</span>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><span>${mine.length} student${mine.length === 1 ? '' : 's'} · ${sess.length} pull-out${sess.length === 1 ? '' : 's'}${last ? ' · last on ' + esc(fmtDateShort(parseD(last.slice(0, 10)))) : ''}</span>
       <button class="btn" id="ad_open">Open ${esc(main)}'s students</button></div>
     <div class="muted sm">Changes here go to the admin's calendar too.</div>
     <h4>Where admins are signed in</h4>
@@ -6576,7 +6595,7 @@ async function moveOcc(o, ns, ne) {
   const ev = o.ev;
   if (ev.holiday) return render();
   if (ev.dueFor || ev.gradeDue || ev.closedRange || ev.gcal_id) return render();
-  if (ev.checkin) { await api('PUT', 'calls/' + ev.callId, { at: ymdhm(ns) }); await reload(); return toast('Check-in moved'); }
+  if (ev.checkin) { await api('PUT', 'calls/' + ev.callId, { at: ymdhm(ns) }); await reload(); return toast('Pull-out moved'); }
   const data = { ...pickEvent(ev), start: o.allDay ? ymd(ns) : ymdhm(ns), end: o.allDay ? ymd(addDays(ne, -1)) : ymdhm(ne) };
   if (!ev.rrule) return tx('Event moved', t => t.put(ev.id, data));
   const scope = await askScope('Move repeating event');
