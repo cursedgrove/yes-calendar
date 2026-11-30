@@ -3061,6 +3061,7 @@ function openReport() {
       <option value="week">This week</option><option value="lastweek">Last week</option><option value="month" selected>This month</option><option value="lastmonth">Last month</option><option value="year">School year so far</option><option value="custom">Pick dates...</option></select></label>
     <div class="row" id="rp_custom" hidden><label class="field"><span>From</span><input type="date" id="rp_a" value="${firstCall ? firstCall.slice(0, 10) : ymd(addDays(today, -30))}"></label><label class="field"><span>To</span><input type="date" id="rp_b" value="${ymd(today)}"></label></div>
     <div class="field"><span>Mentors</span><div class="row" style="flex-wrap:wrap;gap:10px">${names.map(n => `<label class="row" style="gap:4px"><input type="checkbox" class="rp_m" value="${esc(n)}" checked> ${esc(n)}</label>`).join('') || '<span class="muted">No mentors yet.</span>'}</div></div>
+    <label class="field"><span>Layout</span><select id="rp_lay"><option value="compact" selected>Compact (fewer pages)</option><option value="full">Full (a page per mentor, bigger charts)</option></select></label>
     <label class="row" style="gap:6px"><input type="checkbox" id="rp_list" checked> Include each mentor's student list</label>
     <div class="muted sm">Abel isn't listed: he works Daisy's students, so his pull-outs count on her report.</div>
   </div>
@@ -3079,7 +3080,7 @@ function openReport() {
     const pick = $$('#modal .rp_m').filter(x => x.checked).map(x => x.value);
     if (!pick.length) return toast('Pick at least one mentor.');
     const keep = S.mmentor; S.mmentor = ''; _mOwn = { key: null, val: null };   // figure every mentor from the whole team
-    let html; try { html = reportHTML(pick, a, b, label, $('#rp_list').checked); } finally { S.mmentor = keep; _mOwn = { key: null, val: null }; }
+    let html; try { html = ($('#rp_lay').value === 'full' ? reportHTML : reportHTMLCompact)(pick, a, b, label, $('#rp_list').checked); } finally { S.mmentor = keep; _mOwn = { key: null, val: null }; }
     const w = window.open('', '_blank');
     if (!w) return toast('Your browser blocked the report window. Allow pop-ups for this site and try again.');
     w.document.open(); w.document.write(html); w.document.close();
@@ -3120,6 +3121,79 @@ function reportStats(name, a, b) {
     away: rows.filter(r => r.away).length, upToDate: studs.filter(s => { const d = nextDue(s); return d && d > today; }).length,
     perDay, bestDay, rows,
   };
+}
+// compact report: everything on as few pages as possible, but the same numbers as the full one
+function reportHTMLCompact(names, a, b, label, withList) {
+  const S2 = names.map(n => reportStats(n, a, b));
+  const pct = v => v == null ? '–' : Math.round(v * 100) + '%', num = (v, d = 1) => v == null ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toString();
+  const sum = k => S2.reduce((x, s) => x + (s[k] || 0), 0);
+  const T = { students: sum('students'), pulls: sum('pulls'), came: sum('came'), missed: sum('missed'), seen: sum('seen'), away: sum('away') };
+  const avg = k => { const v = S2.map(s => s[k]).filter(x => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+  const e = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const gen = new Date(), today = startOfDay(new Date()), d = x => fmtDateShort(x).replace(/,? \d{4}$/, '');
+  const spark = st => {
+    const ent = [...st.perDay.entries()]; if (!ent.length) return '<div class="muted sm">no school days</div>';
+    const max = Math.max(st.goal || 0, ...ent.map(x => x[1]), 1);
+    return `<div class="spark">${st.goal ? `<b style="bottom:${st.goal / max * 100}%"></b>` : ''}${ent.map(([k, v]) => `<i title="${k}: ${v}" class="${st.goal && v >= st.goal ? 'met' : ''}" style="height:${Math.max(2, v / max * 100)}%"></i>`).join('')}</div>
+      <div class="ax"><span>${d(parseD(ent[0][0]))}</span><span>came in per day${st.goal ? ', dashed = goal' : ''}</span><span>${d(parseD(ent[ent.length - 1][0]))}</span></div>`;
+  };
+  const kv = (l, v, s) => `<div><span>${l}</span><b>${v}</b>${s ? `<em>${s}</em>` : ''}</div>`;
+  const rowsTable = rows => `<table class="st"><thead><tr><th>Student</th><th>Gr</th><th>Per</th><th class="n">In</th><th class="n">Miss</th><th>Last in</th><th>Next</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.away ? 'away' : ''}"><td>${e(r.s.name)}</td><td>${e(r.s.grade || '')}</td><td>${e(r.s.period || '')}</td><td class="n">${r.came}</td><td class="n">${r.missed || ''}</td><td>${r.last ? d(parseD(r.last)) : '<span class="muted">never</span>'}</td><td>${r.nd ? (r.nd < today ? `<span class="flag">${d(r.nd)}</span>` : d(r.nd)) : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table>`;
+  const list = st => { if (!withList || !st.rows.length) return ''; const h = Math.ceil(st.rows.length / 2); return st.rows.length > 5 ? `<div class="two">${rowsTable(st.rows.slice(0, h))}${rowsTable(st.rows.slice(h))}</div>` : rowsTable(st.rows); };
+  const mentor = st => `<section class="m"><div class="mt">
+    <div class="mh"><h2>${e(st.name)}</h2><span>${st.students} students${st.goal ? ` · goal ${st.goal}/day` : ''}</span></div>
+    <div class="mg"><div class="kv">
+      ${kv('Came in', st.came, `${st.missed} didn't`)}${kv('Rate', pct(st.rate), `of ${st.pulls}`)}${kv('Per day', num(st.perDayAvg), st.goal ? `goal met ${st.goalDays}/${st.days} days` : `${st.days} school days`)}
+      ${kv('Per week', num(st.perWeekAvg))}${kv('Seen', `${st.seen}/${st.students}`, pct(st.coverage))}${kv('Visits / student', num(st.perStudent, 2))}
+      ${kv('Days between', num(st.gap), 'aim ~14')}${kv('2+ wks', st.away, st.away ? 'red bar in list' : '')}${kv('Best day', st.bestDay && st.bestDay[1] ? st.bestDay[1] : '–', st.bestDay && st.bestDay[1] ? d(parseD(st.bestDay[0])) : '')}
+    </div><div class="sp">${spark(st)}</div></div></div>
+    ${list(st)}
+  </section>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>IYT Mentoring Report · ${e(label)}</title><style>
+  @page{size:letter;margin:.4in}
+  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:9pt/1.3 "Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1d232b;margin:0;background:#eef0f3}
+  .doc{max-width:8.5in;margin:14px auto;background:#fff;padding:.4in;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+  .bar0{display:flex;justify-content:flex-end;gap:8px;max-width:8.5in;margin:14px auto 0}.bar0 button{font:10pt "Segoe UI",sans-serif;padding:6px 14px;border-radius:6px;border:1px solid #1f4e79;background:#1f4e79;color:#fff;cursor:pointer}.bar0 button.alt{background:#fff;color:#1f4e79}
+  .muted{color:#6b7480}.sm{font-size:7.5pt}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #1f4e79;padding-bottom:4px;margin-bottom:6px}
+  .top h1{font-size:15pt;margin:0;color:#1f4e79}.top .k{font-size:7.5pt;text-transform:uppercase;letter-spacing:.1em;color:#6b7480;font-weight:600}.top .r{text-align:right;font-weight:600;font-size:9pt}
+  .kpi{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid #d5dae1;border-radius:5px;margin-bottom:6px}
+  .kpi div{padding:4px 7px;border-left:1px solid #e3e7ec}.kpi div:first-child{border-left:0}.kpi span{display:block;font-size:7pt;text-transform:uppercase;letter-spacing:.05em;color:#6b7480;font-weight:600}.kpi b{font-size:13pt;line-height:1.1}.kpi em{display:block;font-style:normal;font-size:7pt;color:#6b7480}
+  h3{font-size:8pt;margin:8px 0 3px;color:#1f4e79;text-transform:uppercase;letter-spacing:.06em}
+  table{width:100%;border-collapse:collapse}th{text-align:left;font-size:7pt;text-transform:uppercase;letter-spacing:.04em;color:#fff;background:#1f4e79;padding:2px 4px;white-space:nowrap}td{padding:1.5px 4px;border-bottom:1px solid #e8ebef;white-space:nowrap}tr:nth-child(even) td{background:#f6f8fa}
+  td.n,th.n{text-align:right}tr{break-inside:avoid}.sum td{font-weight:700;border-top:1.5px solid #1f4e79;background:#eef3f8!important}.avg td{font-style:italic;color:#3c4652}
+  .team td{font-size:8.5pt}
+  .m{border-top:1.5px solid #1f4e79;margin-top:8px;padding-top:3px}.mt{break-inside:avoid;break-after:avoid}
+  .mh{display:flex;align-items:baseline;gap:10px}.mh h2{font-size:11pt;margin:0;color:#1f4e79}.mh span{color:#6b7480;font-size:8pt}
+  .mg{display:grid;grid-template-columns:1fr 2.1in;gap:8px;align-items:center;margin:2px 0 4px}
+  .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:1px 10px}.kv div{display:flex;align-items:baseline;gap:4px;border-bottom:1px dotted #d5dae1;padding:1px 0}.kv span{font-size:7.5pt;color:#6b7480;flex:1}.kv b{font-size:9.5pt}.kv em{font-style:normal;font-size:7pt;color:#6b7480}
+  .spark{position:relative;height:38px;display:flex;align-items:flex-end;gap:1px;border-bottom:1px solid #9aa4b0}.spark i{flex:1;background:#7ea6cf;border-radius:1px 1px 0 0}.spark i.met{background:#2e7d4f}.spark b{position:absolute;left:0;right:0;border-top:1px dashed #2e7d4f}
+  .ax{display:flex;justify-content:space-between;gap:4px;font-size:6.5pt;color:#6b7480;white-space:nowrap}
+  .st{font-size:7.5pt}.st td:first-child{max-width:1.45in;overflow:hidden;text-overflow:ellipsis}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+  .flag{color:#b42318;font-weight:600}tr.away td:first-child{box-shadow:inset 2px 0 #b42318}
+  .legend{font-size:7pt;color:#6b7480;margin-top:3px;line-height:1.35}.foot{font-size:7pt;color:#6b7480;margin-top:8px;border-top:1px solid #e3e7ec;padding-top:3px}
+  @media print{body{background:#fff}.bar0{display:none}.doc{box-shadow:none;margin:0;padding:0;max-width:none}}
+  </style></head><body>
+  <div class="bar0"><button class="alt" onclick="window.close()">Close</button><button onclick="window.print()">Print / Save as PDF</button></div>
+  <div class="doc">
+    <div class="top"><div><div class="k">Improve Your Tomorrow · ${e(reportSchool())}</div><h1>Mentoring Report</h1></div><div class="r">${e(label)}<br><span class="muted">${fmtDateShort(a)} – ${fmtDateShort(b)}</span></div></div>
+    <div class="kpi">
+      <div><span>Students</span><b>${T.students}</b><em>${S2.length} mentor${S2.length === 1 ? '' : 's'}</em></div>
+      <div><span>Came in</span><b>${T.came}</b><em>${T.missed} didn't</em></div>
+      <div><span>Rate</span><b>${pct(T.pulls ? T.came / T.pulls : null)}</b><em>of ${T.pulls} pull-outs</em></div>
+      <div><span>Seen</span><b>${T.seen}/${T.students}</b><em>${pct(T.students ? T.seen / T.students : null)}</em></div>
+      <div><span>2+ wks</span><b>${T.away}</b><em>not seen</em></div>
+      <div><span>Days between</span><b>${num(avg('gap'))}</b><em>avg</em></div>
+    </div>
+    <table class="team"><thead><tr><th>Mentor</th><th class="n">Students</th><th class="n">Pull-outs</th><th class="n">Came in</th><th class="n">Rate</th><th class="n">Per day</th><th class="n">Per week</th><th class="n">Seen</th><th class="n">Days betw.</th><th class="n">2+ wks</th></tr></thead><tbody>
+    ${S2.map(s => `<tr><td><b>${e(s.name)}</b>${s.goal ? ` <span class="muted">(goal ${s.goal})</span>` : ''}</td><td class="n">${s.students}</td><td class="n">${s.pulls}</td><td class="n">${s.came}</td><td class="n">${pct(s.rate)}</td><td class="n">${num(s.perDayAvg)}</td><td class="n">${num(s.perWeekAvg)}</td><td class="n">${pct(s.coverage)}</td><td class="n">${num(s.gap)}</td><td class="n">${s.away}</td></tr>`).join('')}
+    ${S2.length > 1 ? `<tr class="sum"><td>Team</td><td class="n">${T.students}</td><td class="n">${T.pulls}</td><td class="n">${T.came}</td><td class="n">${pct(T.pulls ? T.came / T.pulls : null)}</td><td class="n">${num(sum('perDayAvg'))}</td><td class="n">${num(sum('perWeekAvg'))}</td><td class="n">${pct(T.students ? T.seen / T.students : null)}</td><td class="n">${num(avg('gap'))}</td><td class="n">${T.away}</td></tr>
+    <tr class="avg"><td>Avg per mentor</td><td class="n">${num(T.students / S2.length)}</td><td class="n">${num(T.pulls / S2.length)}</td><td class="n">${num(T.came / S2.length)}</td><td class="n">${pct(avg('rate'))}</td><td class="n">${num(avg('perDayAvg'))}</td><td class="n">${num(avg('perWeekAvg'))}</td><td class="n">${pct(avg('coverage'))}</td><td class="n">–</td><td class="n">${num(T.away / S2.length)}</td></tr>` : ''}
+    </tbody></table>
+    <div class="legend"><b>Rate</b> = pull-outs where the student came in · <b>Per day/week</b> = came in, over school days only · <b>Seen</b> = came in at least once · <b>Days between</b> = avg days between a student's visits · <b>2+ wks</b> = not seen 2+ school weeks (red bar in lists) · <b>Next</b> in red = overdue.</div>
+    ${S2.map(mentor).join('')}
+    <div class="foot">Generated ${fmtDateShort(gen)} ${fmtTime(gen)} from the team Sheet · Yes Calendar</div>
+  </div></body></html>`;
 }
 function reportHTML(names, a, b, label, withList) {
   const S2 = names.map(n => reportStats(n, a, b));
