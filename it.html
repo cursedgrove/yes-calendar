@@ -952,7 +952,7 @@ html,body{max-width:100%;overflow-x:hidden}
       <input id="taskInput" placeholder='add a task...' autocomplete="off">
       <div id="taskList"></div>
     </section>
-    <div class="sb-foot muted sm"><span id="userName"></span> · <a href="#" id="kbdLink">Shortcuts (?)</a></div>
+    <div class="sb-foot muted sm"><span id="userName"></span> · <a href="#" id="kbdLink">Shortcuts (?)</a> · <a href="#" id="repLink">Report a problem</a></div>
   </aside>
   <div class="scrim" id="scrim"></div>
 
@@ -4218,6 +4218,8 @@ function reportError(where, err) {
     if (now - (ERR_SENT.get(k) || 0) < 600000) return;
     ERR_SENT.set(k, now);
     syncCall({ action: 'log-error', build: YES_BUILD, where, message, device: deviceName() + ' · ' + (document.title.match(/Yes Calendar[^·]*$/) || [''])[0] }).catch(() => {});
+    step('problem', where + ': ' + message);
+    sendReport({ kind: 'auto', where, message }, where === 'page');
   } catch { /* never let reporting cause a problem */ }
 }
 // which part of the code it was in (the first named function in the stack), so IT can find it
@@ -4229,6 +4231,80 @@ const errSpot = err => {
 };
 addEventListener('error', e => { if (e && e.message && !/ResizeObserver|Script error/.test(e.message)) reportError('page', e.message + (errSpot(e.error) || (e.lineno ? ` (line ${e.lineno})` : ''))); });
 addEventListener('unhandledrejection', e => { const r = e && e.reason; reportError('page', r && r.message ? r.message + errSpot(r) : r); });
+/* ---------- problem reports: the steps right before a problem, plus a picture of the screen, sent to IT ---------- */
+const STEPS = [];
+function step(kind, what) {
+  try { STEPS.push([new Date().toTimeString().slice(0, 8), kind, String(what || '').replace(/\s+/g, ' ').trim().slice(0, 120)]); if (STEPS.length > 30) STEPS.shift(); } catch { /* never get in the way */ }
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('button,a,summary,label,[data-view],[role=button],.ev,td'); if (!el) return;
+  const inM = el.closest('#modal') ? (($('#modal h2') || {}).textContent || 'window') + ' → ' : '';
+  step('click', inM + (el.getAttribute('aria-label') || el.title || el.textContent || el.tagName).trim().slice(0, 70));
+}, true);
+document.addEventListener('change', e => { const t = e.target; if (t && t.tagName === 'SELECT') step('pick', (t.closest('label,.set-row,.field')?.firstElementChild?.textContent || t.id || 'list').trim().slice(0, 40) + ': ' + (t.selectedOptions[0]?.textContent || '')); }, true);
+addEventListener('keydown', e => {   // shortcuts only: nothing typed into a box is ever kept
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) { if (e.key === 'Enter' || e.key === 'Escape') step('key', e.key); return; }
+  if (e.key.length === 1 || /^(Enter|Escape|Arrow\w+|Delete)$/.test(e.key)) step('key', [e.ctrlKey && 'Ctrl', e.metaKey && 'Cmd', e.altKey && 'Alt', e.key].filter(Boolean).join('+'));
+}, true);
+function pageInfo() {
+  const m = !$('#modalWrap')?.hidden && $('#modal h2')?.textContent;
+  return [(location.pathname.split('/').pop() || 'index.html'), S && S.view ? S.view + ' view' : '', m ? 'window: ' + m : '', innerWidth + '×' + innerHeight].filter(Boolean).join(' · ');
+}
+// a picture of what's on screen (typed text and passwords are left out); '' if the browser can't
+async function screenShot() {
+  try {
+    const W = innerWidth, H = innerHeight, sc = Math.min(1, 1100 / W), live = document.documentElement, root = live.cloneNode(true);
+    const A = [live, ...live.querySelectorAll('*')], B = [root, ...root.querySelectorAll('*')];
+    A.forEach((el, i) => {
+      const c = B[i]; if (!c) return;
+      if ((el.scrollTop || el.scrollLeft) && el !== live && el !== document.body) [...c.children].forEach(k => { k.style.transform = `translate(${-el.scrollLeft}px,${-el.scrollTop}px)`; });
+      if (el.tagName === 'CANVAS' && el.id !== 'decor') { try { const im = document.createElement('img'); im.src = el.toDataURL(); im.style.cssText = `width:${el.offsetWidth}px;height:${el.offsetHeight}px`; c.replaceWith(im); } catch { /* not drawable */ } }
+      else if (el.tagName === 'SELECT' && c.options && c.options[el.selectedIndex]) c.options[el.selectedIndex].setAttribute('selected', '');
+    });
+    root.querySelectorAll('script,#decor,iframe,video,object,embed').forEach(x => x.remove());
+    root.querySelectorAll('input,textarea').forEach(x => { if (x.type !== 'checkbox' && x.type !== 'radio') { x.removeAttribute('value'); x.textContent = ''; } });
+    root.style.width = W + 'px'; root.style.height = H + 'px'; root.style.overflow = 'hidden';
+    const body = root.querySelector('body'); if (body && scrollY) body.style.marginTop = -scrollY + 'px';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">${new XMLSerializer().serializeToString(root)}</foreignObject></svg>`;
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+    const cv = document.createElement('canvas'); cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+    const g = cv.getContext('2d'); g.fillStyle = getComputedStyle(document.body).backgroundColor || '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    let q = 0.6, out = cv.toDataURL('image/jpeg', q);
+    while (out.length > 240000 && q > 0.2) { q -= 0.12; out = cv.toDataURL('image/jpeg', q); }
+    return out.length <= 260000 ? out : '';
+  } catch { return ''; }
+}
+let REP_LAST_SHOT = 0;
+async function sendReport(o, withShot) {
+  try {
+    if (!syncOn()) return false;
+    const shot = withShot && Date.now() - REP_LAST_SHOT > 120000 ? await screenShot() : '';   // a picture at most every 2 minutes
+    if (shot) REP_LAST_SHOT = Date.now();
+    await syncCall({ action: 'report-add', kind: o.kind || 'auto', where: o.where || '', message: String(o.message || '').slice(0, 300), note: String(o.note || '').slice(0, 1000), steps: STEPS.slice(-25), shot, page: pageInfo(), build: YES_BUILD, device: deviceName() + ' · ' + (document.title.match(/Yes Calendar[^·]*$/) || [''])[0] });
+    return true;
+  } catch { return false; }
+}
+// "Report a problem": the picture is taken first, so it shows the screen as it was, not this window
+async function openReportProblem() {
+  if (!syncOn()) return toast('Sign in first, then report the problem.');
+  const shot = await screenShot();
+  openModal(`<div class="m-head"><h2>Report a problem</h2><button class="iconbtn" data-x>✕</button></div>
+  <div class="m-body">
+    <label class="field"><span>What happened? What were you trying to do?</span><textarea id="rp_note" rows="4" style="width:100%" placeholder="Ex: I clicked Came in for Maria and nothing happened" autofocus></textarea></label>
+    ${shot ? `<label class="row" style="gap:6px;align-items:flex-start"><input type="checkbox" id="rp_shot" checked> <span>Include a picture of my screen<br><img src="${shot}" alt="" style="max-width:100%;max-height:160px;border:1px solid var(--s1);border-radius:6px;margin-top:4px"></span></label>` : ''}
+    <div class="muted sm">IT also gets your last few clicks (never what you typed) and which page you were on.</div>
+  </div>
+  <div class="m-foot"><button class="btn" data-x>Cancel</button><button class="btn primary" id="rp_send">Send to IT</button></div>`, 'sm');
+  $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
+  $('#rp_send').onclick = async () => {
+    const note = $('#rp_note').value.trim(); if (!note) return $('#rp_note').focus();
+    const b = $('#rp_send'); b.disabled = true; b.textContent = 'Sending...';
+    try {
+      await syncCall({ action: 'report-add', kind: 'manual', where: 'reported', message: note.slice(0, 120), note, steps: STEPS.slice(-25), shot: $('#rp_shot')?.checked ? shot : '', page: pageInfo(), build: YES_BUILD, device: deviceName() + ' · ' + (document.title.match(/Yes Calendar[^·]*$/) || [''])[0] });
+      closeModal(); toast('Sent to IT. Thanks!');
+    } catch (e) { b.disabled = false; b.textContent = 'Send to IT'; toast("Couldn't send: " + e.message); }
+  };
+}
 async function syncCall(body, cfg = syncCfg()) {
   if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(cfg.url || '')) throw new Error("Couldn't connect right now. Try again in a minute.");
   let r;
@@ -5470,6 +5546,37 @@ function itMentorsTab(el) {
         <td>${e ? `<span class="sm" title="${esc(e.message)}">${esc(e.when)} · ${esc(e.where)}: ${esc(e.message.slice(0, 50))}</span>` : '<span class="muted">none</span>'}</td></tr>`; }).join('')}</tbody></table>
     <div class="muted sm" style="margin-top:6px">"Last sync" turns orange after a day: that mentor's calendar hasn't been open, so planner Sheet changes aren't reaching the team Sheet.</div>`;
 }
+// IT → Problems: reports with the steps before the problem and a screenshot (script v31+)
+async function itReportsBox(box) {
+  let r; try { r = await itCall({ action: 'it-reports' }); } catch (e) { box.innerHTML = /Unknown|not.*action/i.test(e.message) ? '' : `<p class="muted sm">Couldn't load reports: ${esc(e.message)}</p>`; return; }
+  if (!box.isConnected) return;
+  const reps = r.reports || [];
+  box.innerHTML = `<div class="it-chk"><h4>📸 Reports with details <span class="muted">(${reps.length})</span>${reps.length ? ' <button class="btn sm" id="rep_clr">Delete all</button>' : ''}</h4>
+    <div class="muted sm">Crashes on someone's calendar and "Report a problem" from the sidebar, with the clicks right before it and a picture of the screen.</div>
+    ${reps.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th></th><th>Problem</th><th></th></tr></thead><tbody>${reps.map((x, i) => `<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(x.who)}</td><td><span class="chip">${esc(x.kind)}</span></td><td>${esc(x.note || x.message)}${x.shot ? ' 📷' : ''}</td><td style="white-space:nowrap"><button class="btn sm" data-rep="${i}">Open</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted sm">None yet.</p>'}</div>`;
+  $('#rep_clr') && ($('#rep_clr').onclick = async () => { if (!confirm('Delete every report?')) return; await itCall({ action: 'it-report-del', id: 'all' }); itReportsBox(box); });
+  box.querySelectorAll('[data-rep]').forEach(b => { b.onclick = () => itReportOpen(box, reps[+b.dataset.rep]); });
+}
+async function itReportOpen(box, x) {
+  const el = $('#it_body'); if (!el) return;
+  el.innerHTML = `<div class="row" style="gap:8px;margin-bottom:8px"><button class="btn" id="rep_back">← Back to Problems</button><span style="flex:1"></span><button class="btn danger" id="rep_del">Delete report</button></div>
+    <div class="it-chk"><h4><span class="chip">${esc(x.kind)}</span> ${esc(x.who)} · ${esc(x.when)}</h4>
+      ${x.note ? `<div style="white-space:pre-wrap;margin:4px 0 8px">${esc(x.note)}</div>` : ''}
+      ${x.kind !== 'Reported' ? `<div><b>Problem:</b> ${esc(x.message)}${x.where ? ` <span class="muted">(${esc(x.where)})</span>` : ''}</div>` : ''}
+      <div class="muted sm">${esc(x.page)} · ${esc(x.device)} · version ${esc(x.build)}${x.build && x.build !== YES_BUILD ? ' <span style="color:var(--peach)">(older than now)</span>' : ''}</div></div>
+    <div style="display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:10px;align-items:start">
+      <div class="it-chk"><h4>What they did right before</h4>${(x.steps || []).length ? `<ol style="margin:0;padding-left:18px;font-size:12.5px">${x.steps.map(s => `<li><span class="muted">${esc(s[0])}</span> <b>${esc(s[1])}</b> ${esc(s[2])}</li>`).join('')}</ol>` : '<span class="muted sm">Nothing recorded.</span>'}</div>
+      <div class="it-chk" id="rep_shot"><h4>Screen</h4>${x.shot ? '<span class="muted sm">Loading picture...</span>' : '<span class="muted sm">No picture with this one.</span>'}</div>
+    </div>`;
+  $('#rep_back').onclick = () => itShow();
+  $('#rep_del').onclick = async () => { await itCall({ action: 'it-report-del', id: x.id }); toast('Report deleted.'); itShow(); };
+  if (!x.shot) return;
+  try {
+    const j = await itCall({ action: 'it-report-shot', id: x.id }), sb = $('#rep_shot'); if (!sb) return;
+    sb.innerHTML = j.shot && /^data:image\//.test(j.shot) ? `<h4>Screen <button class="linkbtn sm" id="rep_big">open full size</button></h4><img src="${j.shot}" alt="" style="width:100%;border:1px solid var(--s1);border-radius:6px">` : '<h4>Screen</h4><span class="muted sm">The picture is gone.</span>';
+    $('#rep_big') && ($('#rep_big').onclick = () => { const w = window.open('', '_blank'); if (w) { w.document.write(`<title>Screen · ${esc(x.who)} · ${esc(x.when)}</title><body style="margin:0;background:#222"><img src="${j.shot}" style="max-width:100%;display:block;margin:auto">`); w.document.close(); } });
+  } catch (e) { const sb = $('#rep_shot'); if (sb) sb.innerHTML = `<h4>Screen</h4><span style="color:var(--red)">${esc(e.message)}</span>`; }
+}
 async function itProblemsTab(el) {
   el.innerHTML = '<p class="muted">Loading...</p>';
   let r; try { r = await itCall({ action: 'it-errors', current: YES_BUILD }); } catch (e) { el.innerHTML = `<p style="color:var(--red)">${esc(e.message)}</p>`; return; }
@@ -5478,9 +5585,11 @@ async function itProblemsTab(el) {
   el.innerHTML = `<div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><span class="muted sm" style="flex:1">Problems calendars reported (newest first). The same problem from the same person is logged at most every 10 minutes.
       Problems from older versions of the pages are cleared on their own once an update is out (if one still happens, it shows up again).</span>
       <button class="btn" id="it_errclr">Clear the list</button></div>
+    <div id="it_reps"><p class="muted sm">Loading reports...</p></div>
     ${r.cleared ? `<p style="color:var(--green);margin:0 0 8px">Cleared ${r.cleared} problem${r.cleared === 1 ? '' : 's'} from older versions: fixed by an update.</p>` : ''}
     ${errs.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th>Where</th><th>Problem</th><th>Device</th><th></th></tr></thead><tbody>${errs.map((x, i) => `<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(x.who)}</td><td>${esc(x.where)}</td><td>${esc(x.message)}</td><td class="muted sm">${esc(x.device)}</td><td><button class="btn sm" data-errfix="${i}" title="Remove this problem (every time it was logged)">Fixed</button></td></tr>`).join('')}</tbody></table>`
       : '<p style="color:var(--green)">No problems reported. 🎉</p>'}`;
+  if ($('#it_reps')) itReportsBox($('#it_reps'));
   $('#it_errclr').onclick = async () => { if (!confirm('Clear the problem list?')) return; await itCall({ action: 'it-errors-clear' }); itProblemsTab(el); };
   $$('#it_body [data-errfix]').forEach(b => { b.onclick = async () => { b.disabled = true; try { const j = await itCall({ action: 'it-errors-fix', message: errs[+b.dataset.errfix].message }); toast(`Marked fixed${j.cleared > 1 ? ` (${j.cleared} reports)` : ''}.`); itProblemsTab(el); } catch (e) { b.disabled = false; toast(e.message); } }; });
 }
@@ -6006,6 +6115,7 @@ function renderSidebar() {
   renderMini(); renderUpNext(); renderMentorCard(); renderCountdowns(); renderCalList(); renderTasks();
   $('#holToggle').checked = !!S.settings.holidays;
   $('#userName').textContent = S.user?.username || '';
+  const rl = $('#repLink'); if (rl && !rl.dataset.on) { rl.dataset.on = 1; rl.onclick = e => { e.preventDefault(); openReportProblem(); }; }
 }
 function miniMonthHTML(y, m, { range = null, heat = null, header = true } = {}) {
   const first = new Date(y, m, 1), start = startOfWeek(first), today = new Date();
@@ -6517,6 +6627,7 @@ async function deleteOcc(o) {
 function openModal(html, cls = '') {
   closePopover();
   const m = $('#modal'); m.className = 'modal ' + cls; m.innerHTML = html;
+  step('window', (m.querySelector('h2') || {}).textContent || 'opened');
   $('#modalWrap').hidden = false;
   const f = m.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 30);
   return m;
@@ -7011,6 +7122,7 @@ function showShortcuts() {
 
 /* ======================================================================== misc helpers */
 function toast(msg, { undo = null, duration = 6000 } = {}) {
+  step('message', typeof msg === 'string' ? msg.replace(/<[^>]*>/g, '') : '');
   const el = document.createElement('div'); el.className = 'toast';
   el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button>Undo</button>' : ''}`;
   if (undo) el.querySelector('button').onclick = () => { el.remove(); undo(); };
