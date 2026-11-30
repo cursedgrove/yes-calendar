@@ -4112,7 +4112,7 @@ function liveSheet(tab) {
   return { name: tab.name, cells };
 }
 // what the planner tabs say: pull-outs (name, date, period, outcome) and roster students not on this calendar yet
-function liveCheckins(tabs, localNames) {
+function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose student it is, so a look-alike name on another mentor's roster stays a new student
   const now = {}, newStu = [], unknown = [];
   const localMatch = makeMatcher(localNames), toLocal = n => { const k = plNorm(n), hit = localNames.find(x => plNorm(x) === k); if (hit) return hit; const r = localMatch(n); return r.found.length === 1 ? r.found[0].name : null; };
   for (const tab of tabs) {
@@ -4127,15 +4127,23 @@ function liveCheckins(tabs, localNames) {
     for (const s of roster) { s.period = fixPeriod(s.period); const m = (s.notes || '').match(/^\s*([A-Z][a-z]+)['’]s\b\s*(?:·\s*)?(.*)$/); if (m) { s.mentor = m[1]; s.notes = m[2]; } }
     const theirs = new Set(roster.filter(s => s.mentor && s.mentor.toLowerCase() !== tab.name.toLowerCase()).map(s => plNorm(s.name)));   // "Isabel's" students on Daisy's tab
     const rosterLocal = new Map();
-    for (const s of roster) { if (theirs.has(plNorm(s.name))) continue; const l = toLocal(s.name); if (l) rosterLocal.set(plNorm(s.name), l); else newStu.push({ ...s, mentor: tab.name }); }
+    for (const s of roster) {
+      if (theirs.has(plNorm(s.name))) continue;
+      let l = toLocal(s.name);
+      // "Angel Hernandez Cristoval" on Abel's roster is not Daisy's "Angel Hernandez": a close-but-not-equal name that belongs to someone else is a new student
+      const lm = l && mentorOf ? mentorOf.get(plNorm(l)) : '';
+      if (l && plNorm(l) !== plNorm(s.name) && lm && lm.toLowerCase() !== tab.name.toLowerCase()) l = null;
+      if (l) rosterLocal.set(plNorm(s.name), l); else newStu.push({ ...s, mentor: tab.name });
+    }
     // one spelling per student: the calendar's own when the roster's matches it, so the two don't cancel each other out
     const seenN = new Set(localNames.map(plNorm)), names = localNames.slice();
     for (const s of roster) { const k = plNorm(s.name); if (seenN.has(k) || rosterLocal.has(k)) continue; seenN.add(k); names.push(s.name); }
     for (const ck of planCheckins(a.lines, names).checkins) {
       if (ck.unknown) { unknown.push({ tab: tab.name, said: ck.name, date: ck.date, outcome: ck.outcome }); continue; }
       if (theirs.has(plNorm(ck.name))) continue;
-      const name = rosterLocal.get(plNorm(ck.name)) || toLocal(ck.name) || ck.name;
-      now[[plNorm(name), ck.date, ck.period || ''].join('|')] = { name, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: [...rosterLocal.values()].includes(name) };
+      const isNew = newStu.some(x => plNorm(x.name) === plNorm(ck.name));   // a brand-new roster student keeps their own name, not a look-alike's
+      const name = rosterLocal.get(plNorm(ck.name)) || (isNew ? ck.name : toLocal(ck.name)) || ck.name;
+      now[[plNorm(name), ck.date, ck.period || ''].join('|')] = { name, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: isNew || [...rosterLocal.values()].includes(name) };
     }
   }
   // one name read as two people ("Juan Diego Guzman 3rd" -> Diego Guzman and Juan Diego Lopez): same day and period, a shared word: keep the one on the roster
@@ -4479,7 +4487,7 @@ async function plannerLiveSync(c, force = false, dry = false) {
   let prev = null; try { prev = JSON.parse(store.get(stateKey) || 'null'); } catch { prev = null; }
   let changed = false;
   const local = () => new Map(Mall().students.filter(s => !s.src).map(s => [plNorm(s.name), s]));
-  const { now, newStu } = liveCheckins(j.tabs, [...local().values()].map(s => s.name));
+  const { now, newStu } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
   const yr = (store.get('yes.reset.' + LS_KEY) || '').slice(0, 10);   // after a new-school-year reset, last year's planner marks stay out
   if (yr) for (const k of Object.keys(now)) if (now[k].date < yr) delete now[k];
   plan.newStudents = newStu.map(s => s.name);
@@ -5633,7 +5641,7 @@ async function itCheckTab(el) {
 // --- planner Sheet: what it says for one mentor (tabs + the students on the team Sheet)
 async function itPlannerRead(name) {
   const [lv, md] = await Promise.all([itCall({ action: 'planner-live', name }), itCall({ action: 'my-data', name })]);
-  const r = liveCheckins(lv.tabs || [], (md.students || []).map(s => s.name));
+  const r = liveCheckins(lv.tabs || [], (md.students || []).map(s => s.name), new Map((md.students || []).map(s => [plNorm(s.name), s.mentor || ''])));
   return { lv, md, ...r };
 }
 async function itNamesTab(el) {
