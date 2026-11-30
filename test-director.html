@@ -2270,7 +2270,7 @@ function renderMentor() {
       ${IS_ADMIN && schoolSites().length > 1 ? `<select id="mschool" title="Which school"><option value="">${schoolSites().length > 2 ? 'All schools' : 'Both schools'}</option>${schoolSites().map(x => `<option value="${esc(x)}" ${S.mschool === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
       ${IS_ADMIN ? `<select id="mmentor"><option value="">All mentors</option>${can('own') ? `<option value="__me__" ${ownView() ? 'selected' : ''}>${meLabel()}</option>` : ''}${mentors.filter(m => !sameName(m, adminName())).map(m => `<option value="${esc(m)}" ${S.mmentor === m ? 'selected' : ''}>${esc(mentorLabel(m))}</option>`).join('')}</select>` : ''}
       <span class="spacer"></span>
-      ${TEAMV() ? (can('send') ? '<button class="btn primary" data-mact="send">Send to team</button>' : '') + '<button class="btn" data-mact="coverage" title="Every student, week by week">Coverage</button><button class="btn" data-mact="report" title="A printable report for each mentor">Print report</button>' + (can('sessions') ? '<button class="btn" data-mact="attendance" title="Mark IYT students absent from a PowerSchool attendance list">Attendance</button>' : '') + (can('logins') ? '<button class="btn" data-mact="logins">Logins</button>' : '') + (isDirector() ? '<button class="btn" data-mact="overview" title="Progress for every school, and what the admins have been doing">Overview</button>' : '') + (window.YES_ADMIN?.it && !itAsAdmin() ? '<button class="btn" data-mact="ittools">IT tools</button>' : '') : `<button class="btn primary" data-mact="add">Add student</button>
+      ${TEAMV() ? (can('send') ? '<button class="btn primary" data-mact="send">Send to team</button>' : '') + '<button class="btn" data-mact="coverage" title="Every student, week by week">Coverage</button><button class="btn" data-mact="report" title="A printable report for each mentor">Print report</button>' + (can('sessions') && window.YES_ADMIN?.it ? '<button class="btn" data-mact="attendance" title="Mark IYT students absent from a PowerSchool attendance list">Attendance</button>' : '') + (can('logins') ? '<button class="btn" data-mact="logins">Logins</button>' : '') + (isDirector() ? '<button class="btn" data-mact="overview" title="Progress for every school, and what the admins have been doing">Overview</button>' : '') + (window.YES_ADMIN?.it && !itAsAdmin() ? '<button class="btn" data-mact="ittools">IT tools</button>' : '') : `<button class="btn primary" data-mact="add">Add student</button>
       <button class="btn" data-mact="planner">Import planner</button>
       <button class="btn" data-mact="import">Paste roster</button>`}
       <button class="btn" data-mact="roster">Roster (${M().students.length})</button>
@@ -2316,7 +2316,7 @@ function renderMentor() {
     if (a === 'send') return openSend();
     if (a === 'logins') return can('logins') ? openLogins() : toast("You don't have access to logins. Ask IT.");
     if (a === 'coverage') return openCoverage();
-    if (a === 'attendance') return openAttendance();
+    if (a === 'attendance') return window.YES_ADMIN?.it ? openAttendance() : null;   // attendance import: IT page only
     if (a === 'overview') return dirPage() ? setView('director') : openOverview();
     if (a === 'report') return openReport();
     if (a === 'ittools') return openIT(undefined, true);
