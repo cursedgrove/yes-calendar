@@ -4292,7 +4292,7 @@ async function openReportProblem() {
   <div class="m-body">
     <label class="field"><span>What happened? What were you trying to do?</span><textarea id="rp_note" rows="4" style="width:100%" placeholder="Ex: I clicked Came in for Maria and nothing happened" autofocus></textarea></label>
     ${shot ? `<label class="row" style="gap:6px;align-items:flex-start"><input type="checkbox" id="rp_shot" checked> <span>Include a picture of my screen<br><img src="${shot}" alt="" style="max-width:100%;max-height:160px;border:1px solid var(--s1);border-radius:6px;margin-top:4px"></span></label>` : ''}
-    <div class="muted sm">IT also gets your last few clicks (never what you typed) and which page you were on.</div>
+    <div class="muted sm">I'll also see your last few clicks so I can figure out what went wrong.</div>
   </div>
   <div class="m-foot"><button class="btn" data-x>Cancel</button><button class="btn primary" id="rp_send">Send to IT</button></div>`, 'sm');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
