@@ -4084,6 +4084,7 @@ function liveSheet(tab) {
   return { name: tab.name, cells };
 }
 // what the planner tabs say: pull-outs (name, date, period, outcome) and roster students not on this calendar yet
+const COVER_FROM = '2026-11-30';   // covering sessions (another mentor's student on your planner) count from this day on
 function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose student it is, so a look-alike name on another mentor's roster stays a new student
   const now = {}, newStu = [], unknown = [];
   const localMatch = makeMatcher(localNames), toLocal = n => { const k = plNorm(n), hit = localNames.find(x => plNorm(x) === k); if (hit) return hit; const r = localMatch(n); return r.found.length === 1 ? r.found[0].name : null; };
@@ -4112,7 +4113,16 @@ function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose
     for (const s of roster) { const k = plNorm(s.name); if (seenN.has(k) || rosterLocal.has(k)) continue; seenN.add(k); names.push(s.name); }
     for (const ck of planCheckins(a.lines, names).checkins) {
       if (ck.unknown) { unknown.push({ tab: tab.name, said: ck.name, date: ck.date, outcome: ck.outcome }); continue; }
-      if (theirs.has(plNorm(ck.name))) continue;
+      if (theirs.has(plNorm(ck.name))) {
+        // covering: a session with another mentor's student (Daisy saw Isabel's Elijah while Isabel was out) shows on this calendar,
+        // and on the admin's it counts on the owner's list. Only from when this started; older marks were before students moved.
+        if (ck.date < COVER_FROM) continue;
+        const rs = roster.find(x => plNorm(x.name) === plNorm(ck.name)); if (!rs) continue;
+        const nm = localNames.find(x => plNorm(x) === plNorm(rs.name)) || rs.name;
+        if (!localNames.some(x => plNorm(x) === plNorm(rs.name)) && !newStu.some(x => plNorm(x.name) === plNorm(rs.name))) newStu.push({ ...rs, mentor: rs.mentor });
+        now[[plNorm(nm), ck.date, ck.period || ''].join('|')] = { name: nm, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: true };
+        continue;
+      }
       const isNew = newStu.some(x => plNorm(x.name) === plNorm(ck.name));   // a brand-new roster student keeps their own name, not a look-alike's
       const name = rosterLocal.get(plNorm(ck.name)) || (isNew ? ck.name : toLocal(ck.name)) || ck.name;
       now[[plNorm(name), ck.date, ck.period || ''].join('|')] = { name, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: isNew || [...rosterLocal.values()].includes(name) };
