@@ -4112,7 +4112,8 @@ function liveSheet(tab) {
   return { name: tab.name, cells };
 }
 // what the planner tabs say: pull-outs (name, date, period, outcome) and roster students not on this calendar yet
-function liveCheckins(tabs, localNames) {
+const COVER_FROM = '2026-11-30';   // covering sessions (another mentor's student on your planner) count from this day on
+function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose student it is, so a look-alike name on another mentor's roster stays a new student
   const now = {}, newStu = [], unknown = [];
   const localMatch = makeMatcher(localNames), toLocal = n => { const k = plNorm(n), hit = localNames.find(x => plNorm(x) === k); if (hit) return hit; const r = localMatch(n); return r.found.length === 1 ? r.found[0].name : null; };
   for (const tab of tabs) {
@@ -4127,15 +4128,32 @@ function liveCheckins(tabs, localNames) {
     for (const s of roster) { s.period = fixPeriod(s.period); const m = (s.notes || '').match(/^\s*([A-Z][a-z]+)['’]s\b\s*(?:·\s*)?(.*)$/); if (m) { s.mentor = m[1]; s.notes = m[2]; } }
     const theirs = new Set(roster.filter(s => s.mentor && s.mentor.toLowerCase() !== tab.name.toLowerCase()).map(s => plNorm(s.name)));   // "Isabel's" students on Daisy's tab
     const rosterLocal = new Map();
-    for (const s of roster) { if (theirs.has(plNorm(s.name))) continue; const l = toLocal(s.name); if (l) rosterLocal.set(plNorm(s.name), l); else newStu.push({ ...s, mentor: tab.name }); }
+    for (const s of roster) {
+      if (theirs.has(plNorm(s.name))) continue;
+      let l = toLocal(s.name);
+      // "Angel Hernandez Cristoval" on Abel's roster is not Daisy's "Angel Hernandez": a close-but-not-equal name that belongs to someone else is a new student
+      const lm = l && mentorOf ? mentorOf.get(plNorm(l)) : '';
+      if (l && plNorm(l) !== plNorm(s.name) && lm && lm.toLowerCase() !== tab.name.toLowerCase()) l = null;
+      if (l) rosterLocal.set(plNorm(s.name), l); else newStu.push({ ...s, mentor: tab.name });
+    }
     // one spelling per student: the calendar's own when the roster's matches it, so the two don't cancel each other out
     const seenN = new Set(localNames.map(plNorm)), names = localNames.slice();
     for (const s of roster) { const k = plNorm(s.name); if (seenN.has(k) || rosterLocal.has(k)) continue; seenN.add(k); names.push(s.name); }
     for (const ck of planCheckins(a.lines, names).checkins) {
       if (ck.unknown) { unknown.push({ tab: tab.name, said: ck.name, date: ck.date, outcome: ck.outcome }); continue; }
-      if (theirs.has(plNorm(ck.name))) continue;
-      const name = rosterLocal.get(plNorm(ck.name)) || toLocal(ck.name) || ck.name;
-      now[[plNorm(name), ck.date, ck.period || ''].join('|')] = { name, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: [...rosterLocal.values()].includes(name) };
+      if (theirs.has(plNorm(ck.name))) {
+        // covering: a session with another mentor's student (Daisy saw Isabel's Elijah while Isabel was out) shows on this calendar,
+        // and on the admin's it counts on the owner's list. Only from when this started; older marks were before students moved.
+        if (ck.date < COVER_FROM) continue;
+        const rs = roster.find(x => plNorm(x.name) === plNorm(ck.name)); if (!rs) continue;
+        const nm = localNames.find(x => plNorm(x) === plNorm(rs.name)) || rs.name;
+        if (!localNames.some(x => plNorm(x) === plNorm(rs.name)) && !newStu.some(x => plNorm(x.name) === plNorm(rs.name))) newStu.push({ ...rs, mentor: rs.mentor });
+        now[[plNorm(nm), ck.date, ck.period || ''].join('|')] = { name: nm, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: true };
+        continue;
+      }
+      const isNew = newStu.some(x => plNorm(x.name) === plNorm(ck.name));   // a brand-new roster student keeps their own name, not a look-alike's
+      const name = rosterLocal.get(plNorm(ck.name)) || (isNew ? ck.name : toLocal(ck.name)) || ck.name;
+      now[[plNorm(name), ck.date, ck.period || ''].join('|')] = { name, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: isNew || [...rosterLocal.values()].includes(name) };
     }
   }
   // one name read as two people ("Juan Diego Guzman 3rd" -> Diego Guzman and Juan Diego Lopez): same day and period, a shared word: keep the one on the roster
@@ -4479,7 +4497,7 @@ async function plannerLiveSync(c, force = false, dry = false) {
   let prev = null; try { prev = JSON.parse(store.get(stateKey) || 'null'); } catch { prev = null; }
   let changed = false;
   const local = () => new Map(Mall().students.filter(s => !s.src).map(s => [plNorm(s.name), s]));
-  const { now, newStu } = liveCheckins(j.tabs, [...local().values()].map(s => s.name));
+  const { now, newStu } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
   const yr = (store.get('yes.reset.' + LS_KEY) || '').slice(0, 10);   // after a new-school-year reset, last year's planner marks stay out
   if (yr) for (const k of Object.keys(now)) if (now[k].date < yr) delete now[k];
   plan.newStudents = newStu.map(s => s.name);
@@ -5203,7 +5221,7 @@ function loginSchools() { const v = Object.keys((typeof SY !== 'undefined' && SY
 function importMsg(name, site, r) {
   if (!r) return '';
   if (r.error) return `Couldn't import ${name}'s planner tab: ${r.error}`;
-  if (!r.found) return `No "${name} - ${site}" tab in the planner Sheet yet. Their students come in on their own once that tab exists and they sign in (or press Import from planner).`;
+  if (!r.found) return `No "${name} - ${site}" planner tab yet. Their students will show up once it's added.`;
   return `Imported from "${r.tab}": ${r.students} student${r.students === 1 ? '' : 's'} and ${r.calls} check-in${r.calls === 1 ? '' : 's'}.${r.skipped ? ` ${r.skipped} check-in${r.skipped === 1 ? '' : 's'} with names not on their list were left out.` : ''}`;
 }
 async function importMentorTab(name, site) {
@@ -5261,7 +5279,7 @@ async function openLogins(made) {
   <div class="m-body">
     ${made ? `<div class="pc-card"><div class="muted sm">${made.reset ? 'New passcode' : 'Passcode'} for <b>${esc(made.name)}</b></div><div class="pc-code" id="pc_code">${esc(made.passcode)}</div>
       <div class="row" style="justify-content:center;gap:8px"><button class="btn" id="pc_copy">Copy</button></div>
-      ${made.imported ? `<div class="sm" style="margin:4px 0">${esc(importMsg(made.name, made.imported.site, made.imported))}</div>` : ''}<div class="muted sm">Give this to ${esc(made.name)}. It's only shown now and it's for their first sign-in: then they make their own password. If they forget it, reset it here.${made.reset ? ` Their old password stopped working and they were signed out everywhere.` : ''}</div></div>` : ''}
+      ${made.imported ? `<div class="sm" style="margin:4px 0">${esc(importMsg(made.name, made.imported.site, made.imported))}</div>` : ''}<div class="muted sm">Give this to ${esc(made.name)} for their first sign-in. They'll make their own password after.${made.reset ? ` Their old password no longer works.` : ''}</div></div>` : ''}
     <h4 style="margin:0">Schools</h4>
     <div class="muted sm">Click a school to see its mentors.</div>
     <div class="lg-list">${sites.map(schoolBlock).join('')}</div>
@@ -5633,7 +5651,7 @@ async function itCheckTab(el) {
 // --- planner Sheet: what it says for one mentor (tabs + the students on the team Sheet)
 async function itPlannerRead(name) {
   const [lv, md] = await Promise.all([itCall({ action: 'planner-live', name }), itCall({ action: 'my-data', name })]);
-  const r = liveCheckins(lv.tabs || [], (md.students || []).map(s => s.name));
+  const r = liveCheckins(lv.tabs || [], (md.students || []).map(s => s.name), new Map((md.students || []).map(s => [plNorm(s.name), s.mentor || ''])));
   return { lv, md, ...r };
 }
 async function itNamesTab(el) {
