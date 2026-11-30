@@ -748,6 +748,12 @@ html:not([data-skin="japan"]) .team-tbl{font-size:13.5px}
 html:not([data-skin="japan"]) :is(.team-tbl,.roster-table) thead th{border-bottom:2px solid var(--s2)}
 html[data-skin="iyt"] .brand img{display:block;width:24px;height:24px;border-radius:3px}
 html[data-skin="iyt"] .brand{font-weight:800;letter-spacing:.2px;gap:7px}
+#fixBars{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:9000;display:flex;flex-direction:column;gap:8px;width:min(560px,94vw)}
+.fix-bar{display:flex;align-items:center;gap:12px;background:#1f7a3a;color:#fff;padding:12px 14px;border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.3);border-left:6px solid #ffbc57;animation:fixIn .35s ease-out}
+.fix-ic{font-size:22px;font-weight:800;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;flex:none}
+.fix-tx{flex:1;font-size:14px;line-height:1.35}.fix-tx b{font-size:15.5px}.fix-what{opacity:.9;font-style:italic}
+.fix-bar .btn{background:#fff!important;color:#1f7a3a!important;border:0!important;font-weight:700;flex:none}
+@keyframes fixIn{0%{transform:translateY(-14px);opacity:0}60%{transform:translateY(3px);opacity:1}100%{transform:none}}
 /* ---- screen-size layer: loaded last so it wins over the look/theme passes ---- */
 html,body{max-width:100%;overflow-x:hidden}
 .topbar{min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
@@ -4329,8 +4335,17 @@ async function reportNewsCheck() {
   REP_NEWS_AT = Date.now();
   try {
     const j = await syncCall({ action: 'report-news' });
-    for (const x of (j && j.news) || []) toast(`IT fixed the problem you reported${x.what ? ` ("${String(x.what).slice(0, 60)}")` : ''}.${x.note ? ' ' + x.note : ''}`, { duration: 30000 });
+    for (const x of (j && j.news) || []) showFixedBanner(x);
   } catch { /* older script: nothing to check */ }
+}
+// a green bar at the top that stays until they press Got it
+function showFixedBanner(x) {
+  step('message', 'fixed: ' + (x.what || ''));
+  let box = $('#fixBars'); if (!box) { box = document.createElement('div'); box.id = 'fixBars'; document.body.appendChild(box); }
+  const el = document.createElement('div'); el.className = 'fix-bar';
+  el.innerHTML = `<span class="fix-ic">✓</span><div class="fix-tx"><b>Your problem was fixed</b>${x.what ? `<div class="fix-what">"${esc(String(x.what).slice(0, 90))}"</div>` : ''}${x.note ? `<div>${esc(x.note)}</div>` : ''}</div><button class="btn">Got it</button>`;
+  el.querySelector('button').onclick = () => el.remove();
+  box.appendChild(el);
 }
 setInterval(reportNewsCheck, 60000); setTimeout(reportNewsCheck, 20000);
 let REP_LAST_SHOT = 0;
