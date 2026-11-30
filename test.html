@@ -656,11 +656,11 @@ html,body{font-size:13px}
 .title-btn{font-size:15px;font-weight:bold;color:inherit}
 .title-btn:hover{background:none;text-decoration:underline}
 .navarrows .iconbtn{font-size:18px;width:26px;height:26px;color:inherit}
-[data-skin="classic"] .topbar .btn,[data-skin="classic"] .topbar .seg button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
-[data-skin="classic"] .topbar .btn:hover,[data-skin="classic"] .topbar .seg button:hover{background:rgba(255,255,255,.22)}
-[data-skin="classic"] .topbar .seg button.on{background:#fff;color:var(--topbar);border-color:#fff;font-weight:bold}
-[data-skin="classic"] .topbar .iconbtn:hover{background:rgba(255,255,255,.15)}
-[data-skin="classic"] .search input{background:#fff;color:#222;border:1px solid #fff}
+[data-skin="classic"] .topbar .btn,[data-skin="classic"] .topbar .seg button,[data-skin="iyt"] .topbar .btn,[data-skin="iyt"] .topbar .seg button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+[data-skin="classic"] .topbar .btn:hover,[data-skin="classic"] .topbar .seg button:hover,[data-skin="iyt"] .topbar .btn:hover,[data-skin="iyt"] .topbar .seg button:hover{background:rgba(255,255,255,.22)}
+[data-skin="classic"] .topbar .seg button.on,[data-skin="iyt"] .topbar .seg button.on{background:#fff;color:var(--topbar);border-color:#fff;font-weight:bold}
+[data-skin="classic"] .topbar .iconbtn:hover,[data-skin="iyt"] .topbar .iconbtn:hover{background:rgba(255,255,255,.15)}
+[data-skin="classic"] .search input,[data-skin="iyt"] .search input{background:#fff;color:#222;border:1px solid #fff}
 .search input{width:190px;padding:4px 8px}
 /* sidebar: plain lists, no boxed cards */
 .sidebar{padding:10px;gap:10px;background:var(--mantle)}
@@ -734,6 +734,7 @@ html[data-skin="japan"] .search input{background:#111516;color:var(--text);borde
 .tp-dot[data-acc=""]{width:auto;border-radius:12px;padding:0 9px}
 .tp-dot.on{outline:2px solid var(--text);outline-offset:2px}
 .tp-own{font-size:15px;font-weight:700;overflow:hidden}.tp-own input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0}
+html[data-skin="iyt"] .topbar{border-bottom:3px solid #ffbc57}
 /* ---- screen-size layer: loaded last so it wins over the look/theme passes ---- */
 html,body{max-width:100%;overflow-x:hidden}
 .topbar{min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
@@ -1068,7 +1069,7 @@ function nextSlot() {
 const VERSION = '1.1.0 (single file)';
 const LS_KEY = 'orbit.datatest.v1';
 const DEFAULT_SETTINGS = {
-  theme: 'classic', weekStart: 0, defaultDuration: 60, timeFormat: '12', showWeekends: true, weekNumbers: false,
+  theme: 'iyt', weekStart: 0, defaultDuration: 60, timeFormat: '12', showWeekends: true, weekNumbers: false,
   workStart: 9, workEnd: 17, dayStartHour: 7, holidays: true, defaultReminder: 10, declutter: false,
   colors: {}, ciCame: '#a6e3a1', ciNo: '#fab387', ciDue: '#89b4fa', ciNext: '#cdd6f4', ciGrade: '#f9e2af', showCheckins: true, decor: 'animated',
 };
@@ -1190,7 +1191,7 @@ let DB = loadDB();
 function saveDB() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); STORAGE_OK = true; }
   catch {
-    if (STORAGE_OK) toast("This browser is blocking storage, so changes won't be kept after you close the page. Use Settings → Download backup.", { duration: 12000 });
+    if (STORAGE_OK) toast("This browser won't save changes. Download a backup in Settings.", { duration: 12000 });
     STORAGE_OK = false;
   }
 }
@@ -1669,6 +1670,7 @@ function importICS(calId, text) {
 /* ======================================================================== data helpers */
 /* ======================================================================== color themes */
 const THEMES = {
+  iyt: { name: 'IYT', mode: 'latte', v: { base: '#ffffff', mantle: '#f5f5f7', crust: '#e6e6ee', s0: '#ececf2', s1: '#cfcfdc', s2: '#b1b1c4', o0: '#8a8aa2', o1: '#75758c', text: '#1b1b2e', sub: '#535369', sub1: '#33334b', blue: '#242667', red: '#c0392b', green: '#2e8b3a', peach: '#d9822b', yellow: '#c98a1e', mauve: '#6b4fa0', accent: '#242667', 'on-accent': '#ffffff', topbar: '#242667', 'topbar-text': '#ffffff', 'today-bg': '#fff1da' } },
   classic: { name: 'Classic', mode: 'latte', v: { base: '#ffffff', mantle: '#f2f2f2', crust: '#e3e3e3', s0: '#e8e8e8', s1: '#c6c6c6', s2: '#a9a9a9', o0: '#8a8a8a', o1: '#777777', text: '#1f1f1f', sub: '#555555', sub1: '#333333', blue: '#2a6db0', red: '#c0392b', green: '#2e8b3a', peach: '#d9822b', yellow: '#b8860b', mauve: '#7b4fa0', 'on-accent': '#ffffff', topbar: '#2f4a68', 'topbar-text': '#ffffff', 'today-bg': '#fff6cc' } },
   mocha: { name: 'Mocha (dark)', mode: 'mocha' },
   latte: { name: 'Latte (light)', mode: 'latte' },
@@ -1709,11 +1711,12 @@ function seasonFor(d = new Date()) {
   if (m === 10 || (m === 11 && day === 1)) return 'halloween';
   return 'fall';   // September and November
 }
-const themeKey = () => S.settings.theme === 'seasonal' ? (seasonFor() || 'classic') : (themeOK(S.settings.theme) ? S.settings.theme : 'mocha');
+const themeKey = () => S.settings.theme === 'seasonal' ? (seasonFor() || 'iyt') : (themeOK(S.settings.theme) ? S.settings.theme : 'mocha');
 const THEME_VARS = ['topbar', 'topbar-text', 'today-bg', 'base', 'mantle', 'crust', 's0', 's1', 's2', 'o0', 'o1', 'text', 'sub', 'sub1', 'blue', 'red', 'green', 'peach', 'yellow', 'mauve', 'on-accent', 'accent'];
 const CUSTOM_COLORS = [['accent', 'Accent'], ['topbar', 'Top bar'], ['base', 'Background'], ['mantle', 'Sidebar'], ['s0', 'Buttons'], ['text', 'Text']];
 
 function applyTheme() {
+  if (S.settings.theme === 'classic' && !store.get('yes.iytSet.' + LS_KEY)) { S.settings.theme = 'iyt'; setTimeout(() => saveSettings({ theme: 'iyt' }), 0); }   // the old default moves to IYT once
   const key = themeKey(), t = THEMES[key] || THEMES.mocha, root = document.documentElement;
   let mode = t.mode;
   if (mode === 'auto') mode = matchMedia('(prefers-color-scheme: light)').matches ? 'latte' : 'mocha';
@@ -1806,10 +1809,10 @@ function bindAccentRow() {
   $$('#modal .tp-acc-own').forEach(inp => { inp.oninput = () => document.documentElement.style.setProperty('--accent', inp.value); inp.onchange = () => setAccent(inp.value); });
 }
 function openThemePicker() {
-  const cur = S.settings.theme, list = ['classic', 'mocha', 'latte', 'seasonal', 'christmas', 'winter', 'spring', 'summer', 'fall', 'halloween', ...(privThemeOK() ? ['japan'] : [])];
+  const cur = S.settings.theme, list = ['iyt', 'classic', 'mocha', 'latte', 'seasonal', 'christmas', 'winter', 'spring', 'summer', 'fall', 'halloween', ...(privThemeOK() ? ['japan'] : [])];
   const sw = k => { const v = (THEMES[k] && THEMES[k].v) || (k === 'mocha' ? { topbar: '#181825', base: '#1e1e2e', accent: '#89b4fa' } : k === 'latte' ? { topbar: '#e6e9ef', base: '#eff1f5', accent: '#1e66f5' } : { topbar: '#888', base: '#ddd', accent: '#555' });
     return `<span class="tp-sw" style="--a:${v.topbar || v.mantle};--b:${v.base};--c:${v.accent || v.blue}"></span>`; };
-  const label = k => k === 'seasonal' ? `Seasonal <span class="muted sm">(now: ${THEMES[seasonFor() || 'classic'].name})</span>` : esc(THEMES[k].name.replace(/ \(.*\)$/, '')) + (THEMES[k].priv ? ' <span class="muted sm">(just you)</span>' : '');
+  const label = k => k === 'seasonal' ? `Seasonal <span class="muted sm">(now: ${THEMES[seasonFor() || 'iyt'].name})</span>` : esc(THEMES[k].name.replace(/ \(.*\)$/, '')) + (THEMES[k].priv ? ' <span class="muted sm">(just you)</span>' : '');
   openModal(`<div class="m-head"><h2>Theme</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body">
     <div class="tp-grid">${list.map(k => `<button type="button" class="tp-item ${cur === k ? 'on' : ''}" data-tp="${k}">${k === 'seasonal' ? '<span class="tp-sw tp-mix"></span>' : sw(k)}<span>${label(k)}</span></button>`).join('')}</div>
@@ -2360,7 +2363,7 @@ function awayReminder() {
   if (store.get(key) === ymd(new Date()) || !openDay(new Date())) return;
   const n = awayList(M().students, M().calls).length; if (!n) return;
   store.set(key, ymd(new Date()));
-  toast(`${n} student${n > 1 ? "s haven't" : " hasn't"} come in for 2+ weeks. They're at the top of Mentoring.`, { duration: 10000 });
+  toast(`${n} student${n > 1 ? "s haven't" : " hasn't"} come in for 2+ weeks.`, { duration: 10000 });
 }
 function renderMentorCard() {
   if (IS_ADMIN && $('#viewAs')) renderViewAs();
@@ -2565,7 +2568,7 @@ function openSwap(call) {
     <div class="sw-list" id="sw_list"><div class="sw-h">Due this week (${due.length})</div>${due.map(row).join('') || '<div class="muted sm" style="padding:6px">Nobody else is due this week.</div>'}<div class="sw-h">Everyone else</div>${others.map(row).join('')}</div>
     <div class="sw-chosen muted sm" id="sw_chosen">Nobody picked yet.</div>
     <label class="field"><span>New date for ${esc(x.name)}</span><input type="date" id="sw_d" value="${ymd(nd)}"></label>
-    <div class="muted sm">Shows on the calendar as "Next: ${esc(x.name)} (rescheduled)" and on the Mentoring tab. It goes back to every 2 weeks once they come in.</div>
+    <div class="muted sm">Goes back to every 2 weeks once they come in.</div>
   </div>
   <div class="m-foot"><button class="btn left" data-only>Only reschedule ${esc(x.name.split(' ')[0])}</button><button class="btn" data-x>Cancel</button><button class="btn primary" data-sw-save disabled>Save</button></div>`);
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
@@ -2811,7 +2814,7 @@ function parseCheckins(text) {
 function openImport() {
   openModal(`<div class="m-head"><h2>Import roster</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body">
-    <p class="muted sm" style="margin:0">Paste a list from Excel / Sheets / Salesforce, or pick a .csv or a whole Excel file (its Caseload tab is used). You can also import a check-in log (columns Date, Time, Student, Result) and it'll add the check-ins. One student per line: <b>Name, Phone</b> (phone is optional). If there's a header row it'll match Name, Grade, Student ID, Period, Class, Room, Teacher, School and Mentor columns. Parent columns get skipped.</p>
+    <p class="muted sm" style="margin:0">Paste a list from Excel, Sheets or Salesforce, or pick a .csv / Excel file. One student per line: <b>Name, Phone</b> (phone is optional). If there's a header row it'll match Name, Grade, Student ID, Period, Class, Room, Teacher, School and Mentor columns. Parent columns get skipped.</p>
     <textarea id="i_txt" style="min-height:180px;font-family:ui-monospace,monospace;font-size:12px" placeholder="Jordan Lee, 209-555-0101\nSam Patel"></textarea>
     <div class="row"><label class="btn">Choose a file (.csv or Excel)<input type="file" id="i_file" accept=".csv,.txt,text/csv,.xlsx" hidden></label><select id="i_tab" hidden title="Which tab of the spreadsheet"></select><span class="muted sm" id="i_prev"></span></div>
     <div class="row"><label class="field"><span>School for everyone (optional)</span><input id="i_school" value="${esc(M().students.at(-1)?.school || '')}"></label><label class="field"><span>Mentor for everyone (optional)</span><input id="i_mentor" value="${esc(M().students.at(-1)?.mentor || '')}"></label></div>
@@ -2833,7 +2836,7 @@ function openImport() {
       tab.innerHTML = sheets.map((sh, i) => `<option value="${i}" ${sh === best ? 'selected' : ''}>Tab: ${esc(sh.name)}</option>`).join('');
       tab.hidden = sheets.length < 2; tab.onchange = () => show(sheets[+tab.value]);
       show(best);
-      if (!caseloadSheet(sheets) && sheets.length > 1) toast(`No "Caseload" tab in that file, so I used "${best.name}". Pick another tab if that's wrong.`, { duration: 8000 });
+      if (!caseloadSheet(sheets) && sheets.length > 1) toast(`No Caseload tab, used "${best.name}".`, { duration: 8000 });
       return;
     }
     $('#i_txt').value = await f.text(); prev();
@@ -2869,7 +2872,7 @@ function openGoals() {
     <button class="linkbtn sm" id="g_auto" style="align-self:flex-start">Set weekly to 5 × daily</button>
     <label class="field"><span>What counts toward the goals</span><select id="g_c"><option value="attempts" ${st.countMode === 'attempts' ? 'selected' : ''}>Every pull-out (came in or not)</option><option value="reached" ${st.countMode === 'reached' ? 'selected' : ''}>Only when they came in</option></select></label>
     <label class="field"><span>A student is up to date (not due) after</span><select id="g_done"><option value="reached" ${st.doneMode === 'reached' ? 'selected' : ''}>they come in</option><option value="any" ${st.doneMode === 'any' ? 'selected' : ''}>I try to pull them out at all</option></select></label>
-    <p class="muted sm" style="margin:0">Weeks start on ${DAYS_L[+S.settings.weekStart || 0]}, which you can change in Settings. Weekends never break your streak.</p>
+    <p class="muted sm" style="margin:0">Weekends don't break your streak.</p>
   </div>
   <div class="m-foot"><button class="btn" data-x>Cancel</button><button class="btn primary" data-save>Save</button></div>`, 'sm');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
@@ -2935,7 +2938,7 @@ function teamCard(ws, we) {
   const wkLabel = sameDay(ws, startOfWeek(new Date())) ? 'this week' : `week of ${fmtDateShort(ws)}`;
   return `<div class="card team-card"><div class="row" style="justify-content:space-between"><h4 style="margin:0">Team scoreboard · ${wkLabel}</h4><span class="row" style="gap:6px">${S.mmentor ? '<button class="btn sm" data-tmall>Show everyone</button>' : ''}<button class="btn sm" data-mact="coverage">Coverage grid</button></span></div><p class="muted sm" style="margin:4px 0 8px">${note}</p>
   <div style="overflow-x:auto"><table class="team-tbl sb"><thead><tr><th>Mentor</th><th>Students</th><th>Pull-outs</th><th title="Of this week's pull-outs, how many students came in">Came-in rate</th><th title="Students who don't need another check-in this week">Up to date</th><th title="Students who haven't come in for 2+ school weeks">Not seen 2+ wks</th><th>Last pull-out</th><th>Last synced</th></tr></thead><tbody>${rows}${totRow}</tbody></table></div>
-  <div class="muted sm" style="margin-top:6px">Click a mentor to see only their calendar. Use the arrows at the top to look at other weeks.</div></div>`;
+  <div class="muted sm" style="margin-top:6px">Click a mentor to see just theirs.</div></div>`;
 }
 /* ---------- admin: coverage grid, every student week by week ---------- */
 function openCoverage() {
@@ -3071,7 +3074,7 @@ function openReport() {
     <div class="field"><span>Mentors</span><div class="row" style="flex-wrap:wrap;gap:10px">${names.map(n => `<label class="row" style="gap:4px"><input type="checkbox" class="rp_m" value="${esc(n)}" checked> ${esc(n)}</label>`).join('') || '<span class="muted">No mentors yet.</span>'}</div></div>
     <label class="field"><span>Layout</span><select id="rp_lay"><option value="compact" selected>Compact (fewer pages)</option><option value="full">Full (a page per mentor, bigger charts)</option></select></label>
     <label class="row" style="gap:6px"><input type="checkbox" id="rp_list" checked> Include each mentor's student list</label>
-    <div class="muted sm">Abel isn't listed: he works Daisy's students, so his pull-outs count on her report.</div>
+    <div class="muted sm">Abel's pull-outs count on Daisy's report.</div>
   </div>
   <div class="m-foot"><button class="btn" data-x>Cancel</button><button class="btn primary" id="rp_go">Open report</button></div>`, 'sm');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
@@ -3090,7 +3093,7 @@ function openReport() {
     const keep = S.mmentor; S.mmentor = ''; _mOwn = { key: null, val: null };   // figure every mentor from the whole team
     let html; try { html = ($('#rp_lay').value === 'full' ? reportHTML : reportHTMLCompact)(pick, a, b, label, $('#rp_list').checked); } finally { S.mmentor = keep; _mOwn = { key: null, val: null }; }
     const w = window.open('', '_blank');
-    if (!w) return toast('Your browser blocked the report window. Allow pop-ups for this site and try again.');
+    if (!w) return toast('Pop-up blocked. Allow pop-ups and try again.');
     w.document.open(); w.document.write(html); w.document.close();
     closeModal();
   };
@@ -3336,7 +3339,7 @@ function ovProgress(el) {
   };
   el.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
       ${sites.length > 1 ? `<select id="ov_sch"><option value="">${sites.length > 2 ? 'All schools' : 'Both schools'}</option>${sites.map(x => `<option value="${esc(x)}" ${OV.school === x ? 'selected' : ''}>${esc(schoolFull(x))}</option>`).join('')}</select>` : ''}
-      <span class="muted sm" style="flex:1">Weeks ${fmtDateShort(weeks[0])} – ${fmtDateShort(addDays(thisWk, 6))}. "Came in" counts each student once a day. Bars at or over the goal are green.</span>
+      <span class="muted sm" style="flex:1">${fmtDateShort(weeks[0])} – ${fmtDateShort(addDays(thisWk, 6))}. Green = goal met.</span>
       <button class="btn sm" id="ov_csv">Export CSV</button><button class="btn sm" id="ov_print">Print</button></div>
     ${pick.map(block).join('')}`;
   if ($('#ov_sch')) $('#ov_sch').onchange = e => { OV.school = e.target.value; ovProgress(el); };
@@ -3363,11 +3366,11 @@ async function ovAdmins(el) {
   const SCH = Object.keys(d.schools || {}).sort(), schName = k => (d.schools[k] || k).replace(/ High School$/, '');
   const m = d.msg, others = d.admins.filter(a => a.role !== 'director');
   el.innerHTML = `<div class="card ov-msg"><b>Message to the admins</b>
-      ${m ? `<div class="ov-cur"><div>${esc(m.text)}</div><div class="muted sm">Posted ${esc(m.at)} by ${esc(m.from)} · to ${m.to === 'all' ? 'every admin' : esc(m.to.join(', '))}</div></div>` : '<div class="muted sm">No message up right now. It shows as a bar at the top of each admin\'s calendar until they press Got it.</div>'}
+      ${m ? `<div class="ov-cur"><div>${esc(m.text)}</div><div class="muted sm">Posted ${esc(m.at)} by ${esc(m.from)} · to ${m.to === 'all' ? 'every admin' : esc(m.to.join(', '))}</div></div>` : '<div class="muted sm">No message up.</div>'}
       <textarea id="ov_mt" rows="2" placeholder="Ex: Please have everyone's grade check-ins in by Friday." maxlength="600"></textarea>
       <div class="row" style="gap:8px;flex-wrap:wrap"><span class="muted sm">To:</span>${others.map(a => `<label class="sm"><input type="checkbox" data-mto="${esc(a.name)}" checked> ${esc(a.name)}</label>`).join('')}
         <span style="flex:1"></span><button class="btn primary sm" id="ov_mpost">Post message</button>${m ? '<button class="btn sm" id="ov_mclear">Take it down</button>' : ''}</div></div>
-    <p class="muted sm">Each admin: which schools they look after, what they can do, when they last used the calendar, what they did in the last 7 days and their own students.</p>
+    
     <div class="ov-admins">${d.admins.map(a => {
       const mine = d.activity.filter(x => x.who === a.name), recent = mine.filter(x => x.at.slice(0, 10) >= wk), by = {};
       recent.forEach(x => { by[x.what] = (by[x.what] || 0) + 1; });
@@ -3404,11 +3407,11 @@ async function ovGoals(el) {
   const site = n => (d.mentors || []).find(m => sameName(m.name, n))?.site || siteOf(n) || '';
   const SCH = [...new Set(names.map(site))].sort(), g = d.goals || {};
   const cur = n => { const k = Object.keys(g).find(x => sameName(x, n)); return k ? g[k] : TEAM_GOALS[n.toLowerCase().split(/\s+/)[0]] ? { d: TEAM_GOALS[n.toLowerCase().split(/\s+/)[0]].dailyGoal, w: TEAM_GOALS[n.toLowerCase().split(/\s+/)[0]].weeklyGoal } : null; };
-  el.innerHTML = `<p class="muted sm" style="margin-top:0">Pull-out goals for each mentor: students who come in, each counted once a day. They show on the mentor's own calendar (Today / Week rings and the goal streak), on the admin pages and in Progress. Blank = no goal.</p>
+  el.innerHTML = `<p class="muted sm" style="margin-top:0">Students who come in, once a day each. Blank = no goal.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><span class="muted sm">Everyone:</span><input type="number" min="0" id="ovg_d" placeholder="daily" style="width:80px"><input type="number" min="0" id="ovg_w" placeholder="weekly" style="width:90px"><button class="btn sm" id="ovg_all">Fill in for all</button><button class="linkbtn sm" id="ovg_5">Weekly = 5 × daily</button></div>
     ${SCH.map(sc => `<div class="card"><h4 style="margin:0 0 6px">${esc(sc ? schoolFull(sc) : 'Other')}</h4><table class="team-tbl"><thead><tr><th>Mentor</th><th>Daily goal</th><th>Weekly goal</th></tr></thead><tbody>
       ${names.filter(n => site(n) === sc).map(n => { const c = cur(n); return `<tr data-ovg="${esc(n)}"><td>${esc(n)}</td><td><input type="number" min="0" max="999" data-gd value="${c && c.d ? c.d : ''}" style="width:80px"></td><td><input type="number" min="0" max="9999" data-gw value="${c && c.w ? c.w : ''}" style="width:90px"></td></tr>`; }).join('')}</tbody></table></div>`).join('')}
-    <div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" id="ovg_save">Save goals</button><span class="muted sm">Mentors' calendars pick them up within about 10 seconds.</span></div>`;
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" id="ovg_save">Save goals</button><span class="muted sm"></span></div>`;
   $('#ovg_all').onclick = () => { $$('#ov_body [data-ovg]').forEach(tr => { if ($('#ovg_d').value !== '') tr.querySelector('[data-gd]').value = $('#ovg_d').value; if ($('#ovg_w').value !== '') tr.querySelector('[data-gw]').value = $('#ovg_w').value; }); };
   $('#ovg_5').onclick = () => { $$('#ov_body [data-ovg]').forEach(tr => { const v = +tr.querySelector('[data-gd]').value; if (v) tr.querySelector('[data-gw]').value = v * 5; }); };
   $('#ovg_save').onclick = async () => {
@@ -3434,7 +3437,7 @@ async function ovActivity(el) {
   el.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
       <select id="ov_who"><option value="">Everyone</option>${whos.map(x => `<option ${OV.who === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
       <select id="ov_what"><option value="">Every kind</option>${whats.map(x => `<option ${OV.what === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
-      <span class="muted sm" style="flex:1">${list.length} of the newest ${d.activity.length} changes (sessions, Send to team, notes, logins, admin access).</span>
+      <span class="muted sm" style="flex:1">Latest ${list.length} of ${d.activity.length}.</span>
       <button class="btn sm" id="ov_ref">Refresh</button><button class="btn sm" id="ov_acsv">Export CSV</button></div>
     ${list.length ? `<div style="overflow-x:auto"><table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead><tbody>${list.slice(0, 400).map(x => `<tr><td class="muted" style="white-space:nowrap">${esc(x.at)}</td><td>${esc(x.who)}</td><td>${esc(x.what)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing yet. Changes admins make from now on show up here.</p>'}`;
   $('#ov_who').onchange = e => { OV.who = e.target.value; ovActivity(el); };
@@ -3450,14 +3453,14 @@ async function ovSchools(el, note = '') {
   let r; try { r = await syncCall({ action: 'school-list' }); } catch (e) { el.innerHTML = `<p style="color:var(--red)">${esc(e.message)}</p>`; return; }
   if (!el.isConnected || el.dataset.tab !== 'schools') return;   // closed or moved to another tab while loading
   const S0 = r.schools || {}, keys = Object.keys(S0).sort(), ment = r.mentors || {};
-  el.innerHTML = `${note}<p class="muted sm" style="margin-top:0">Mentors join a school through their tab in the planner Sheet, named like <b>Angel - Johansen</b>. The short name is the part after the dash.</p>
+  el.innerHTML = `${note}<p class="muted sm" style="margin-top:0">Planner tabs are named like <b>Angel - Johansen</b>.</p>
     <table class="team-tbl"><thead><tr><th>Short name</th><th>Full name</th><th>Mentors (from the planner Sheet)</th><th></th></tr></thead><tbody>
     ${keys.map(k => `<tr data-sch="${esc(k)}"><td><b>${esc(k)}</b></td><td><input value="${esc(S0[k])}" data-full style="min-width:200px;width:100%"></td><td>${(ment[k] || []).length ? esc(ment[k].join(', ')) : '<span class="muted">none yet</span>'}</td>
       <td style="white-space:nowrap"><button class="btn sm" data-sa="save">Save name</button> <button class="btn sm danger" data-sa="del">Remove</button></td></tr>`).join('')}</tbody></table>
     ${(r.found || []).length ? `<h4>Found in the planner Sheet, not added yet</h4><div class="an-list">${r.found.map(f => `<div class="an-item"><span><b>${esc(f.site)}</b> · ${esc(f.mentors.join(', '))}</span><button class="btn sm primary" data-add="${esc(f.site)}">Add ${esc(f.site)}</button></div>`).join('')}</div>` : ''}
     <h4>Add a school</h4>
     <div class="row" style="gap:8px;flex-wrap:wrap"><input id="sc_site" placeholder="Short name (ex: Enochs)" style="width:180px"><input id="sc_full" placeholder="Full name (ex: Enochs High School)" style="flex:1;min-width:220px"><button class="btn primary" id="sc_add">Add school</button></div>
-    <div class="muted sm" style="margin-top:6px">After adding a school, its mentors show up once their planner tab is named "Name - ${'School'}". You can then put admins on it under Admins.${r.error ? ` <span style="color:var(--red)">${esc(r.error)}</span>` : ''}</div>`;
+    <div class="muted sm" style="margin-top:6px">Mentors show up once their tab is named "Name - School".${r.error ? ` <span style="color:var(--red)">${esc(r.error)}</span>` : ''}</div>`;
   const save = async (site, full, remove, msg) => {
     try { const j = await syncCall({ action: 'school-save', site, full, remove }); if (j.error) throw new Error(j.error); OV.data = null; if (typeof syncNow === 'function') syncNow(true); ovSchools(el, `<p style="color:var(--green);margin-top:0">${esc(msg)}</p>`); } catch (e) { toast(e.message); }
   };
@@ -3480,7 +3483,7 @@ function renderDirector() {
   const seen = new Set(came.filter(c => c.at.slice(0, 10) >= d14).map(c => c.student_id)), seenN = st.filter(s => seen.has(s.id)).length;
   const goal = teamGoal('').weeklyGoal, mentors = teamNamesAll().filter(n => st.some(s => s.mentor === n)).length;
   $('#main').innerHTML = `<div class="dir-page">
-    <div class="row dir-head"><div><h2 style="margin:0">Director dashboard</h2><div class="muted sm">${esc(who)} · every school · everything from the admin page is in the tabs at the top</div></div>
+    <div class="row dir-head"><div><h2 style="margin:0">Director dashboard</h2><div class="muted sm">${esc(who)} · every school</div></div>
       <div class="dir-kpis"><div><b>${schoolSites().length}</b><span>schools</span></div><div><b>${mentors}</b><span>mentors</span></div><div><b>${st.length}</b><span>students</span></div><div><b>${wk}${goal ? `<small> / ${goal}</small>` : ''}</b><span>came in this week</span></div><div><b>${st.length ? Math.round(seenN / st.length * 100) : 0}%</b><span>seen in 2 weeks</span></div></div></div>
     <div class="seg it-tabs dir-tabs">${tabs.map(([k, l]) => `<button data-ovt="${k}" class="${OV.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="ov_body" class="card"></div></div>`;
@@ -3558,7 +3561,7 @@ async function openAttendance() {
   ATT.date = ATT.date || ymd(new Date());
   openModal(`<div class="m-head"><h2>Attendance from PowerSchool</h2><button class="iconbtn" data-x>✕</button></div>
     <div class="m-body">
-      <p class="muted sm" style="margin-top:0">Paste the day's absence list (copy the table from PowerSchool) or upload its export (.csv or .xlsx). IYT students on it get <b>Absent today</b> on their mentor's calendar and move to the next school day. Only names are used, and only IYT students are kept.</p>
+      <p class="muted sm" style="margin-top:0">Paste the day's absence list from PowerSchool, or upload the .csv / .xlsx. Absent IYT students move to the next school day.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="field" style="margin:0"><span>Day</span><input type="date" id="att_d" value="${ATT.date}"></label>
         <label class="btn">Upload a file<input type="file" id="att_f" accept=".csv,.txt,.xlsx,.tsv" hidden></label><span id="att_fn" class="muted sm"></span><span style="flex:1"></span><span id="att_now" class="muted sm"></span></div>
       <textarea id="att_t" rows="6" style="width:100%;margin-top:8px;font-family:inherit" placeholder="Paste here. Ex:\nLast, First Middle&#9;Code\nGarcia, Maria L&#9;A"></textarea>
@@ -3585,7 +3588,7 @@ function attCheck() {
     ${m.hits.length ? `<table class="team-tbl" style="margin-top:6px"><thead><tr><th></th><th>Student</th><th>Mentor</th><th>From the list</th></tr></thead><tbody>
       ${Object.keys(by).sort().map(mn => by[mn].map(h => `<tr><td><input type="checkbox" data-atth="${h.s.id}" checked></td><td>${esc(h.s.name)}</td><td>${esc(mentorLabel(mn))}</td><td class="muted sm">${esc(h.row.name)}${h.row.code ? ' · ' + esc(h.row.code) : ''}</td></tr>`).join('')).join('')}</tbody></table>` : ''}
     ${m.unsure.length ? `<h4 style="margin:12px 0 4px">Not sure (${m.unsure.length}): pick the right student or leave it</h4>${m.unsure.map((u, i) => `<div class="row" style="gap:8px;margin:3px 0"><span class="muted sm" style="min-width:180px">${esc(u.row.name)}${u.row.code ? ' · ' + esc(u.row.code) : ''}</span><select data-attu="${i}"><option value="">leave out</option>${u.opts.map(o => `<option value="${o.id}">${esc(o.name)} (${esc(mentorLabel(o.mentor))})</option>`).join('')}</select></div>`).join('')}` : ''}
-    <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" id="att_go" ${m.hits.length || m.unsure.length ? '' : 'disabled'}>Mark absent</button><span class="muted sm">This replaces the day's list${myScope() ? ' for your schools' : ''}. Mentors see it within about a minute.</span></div>`;
+    <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" id="att_go" ${m.hits.length || m.unsure.length ? '' : 'disabled'}>Mark absent</button><span class="muted sm">Replaces the day's list${myScope() ? ' for your schools' : ''}.</span></div>`;
   $('#att_go').onclick = () => {
     const ids = new Set([...$$('#att_out [data-atth]:checked').map(x => x.dataset.atth), ...$$('#att_out [data-attu]').map(x => x.value).filter(Boolean)]);
     const list = Mall().students.filter(s => ids.has(String(s.id))).map(s => [s.src || s.mentor || adminName(), s.name]);
@@ -3999,7 +4002,7 @@ function planCheckins(lines, rosterNames) {
 function openPlannerImport() {
   openModal(`<div class="m-head"><h2>Import a mentor's planner</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body">
-    <p class="muted sm" style="margin:0">Pick the planner file. From Google Sheets use <b>File → Download → Microsoft Excel (.xlsx)</b>, or a PDF of it works too. It reads the student list and the colored pull-out calendar (green = came in, red = didn't).</p>
+    <p class="muted sm" style="margin:0">Pick the planner file (in Google Sheets: <b>File → Download → Excel</b>). Green = came in, red = didn't.</p>
     <div class="row"><label class="btn primary">Choose planner file<input type="file" id="pl_file" accept=".xlsx,.pdf" hidden></label><span id="pl_status" class="muted sm"></span></div>
     <div id="pl_result"></div>
   </div>
@@ -4034,9 +4037,9 @@ function openPlannerImport() {
         <div class="set-row"><span>Mentor</span><input id="pl_mentor" value="${esc(fileMentor(f.name) || a.mentor)}" placeholder="mentor name"></div>
         <label class="set-row"><span><b>${roster.length}</b> students in the list (${newStu.length} new${roster.length - newStu.length ? `, ${roster.length - newStu.length} already here` : ''})</span><input type="checkbox" id="pl_r" ${newStu.length ? 'checked' : ''}></label>
         <label class="set-row"><span><b>${ck.checkins.length}</b> pull-outs: ${came} came in, ${didnt} didn't${dates.length ? ` (${fmtDateShort(parseD(dates[0]))} – ${fmtDateShort(parseD(dates[dates.length - 1]))})` : ''}</span><input type="checkbox" id="pl_c" ${ck.checkins.length ? 'checked' : ''}></label>
-        ${ck.unmarked ? `<div class="muted sm">${ck.unmarked} entries weren't colored green or red, so they're skipped.</div>` : ''}
+        ${ck.unmarked ? `<div class="muted sm">${ck.unmarked} not colored green or red, skipped.</div>` : ''}
         ${ck.unknownNames.size ? `<label class="set-row"><span>Also add the <b>${ck.unknownNames.size}</b> name${ck.unknownNames.size > 1 ? 's' : ''} that aren't on the student list (as inactive, ${ck.checkins.filter(c => c.unknown).length} pull-outs)${ck.unknownNames.size > 10 ? '. <span style="color:var(--peach)">That\'s a lot. This calendar may include another mentor\'s students, so it\'s off.</span>' : ''}<br><span class="muted sm">${[...ck.unknownNames.keys()].map(esc).join(', ')}</span></span><input type="checkbox" id="pl_u" ${ck.unknownNames.size <= 10 ? 'checked' : ''}></label>` : ''}
-        <div class="muted sm">Times are set by period (P1 8am, P2 9am, ... P7 2pm). Importing the same file twice won't make duplicates.</div>`;
+        <div class="muted sm">Importing twice won't make doubles.</div>`;
       $('#pl_go').disabled = false;
     } catch (err) { console.warn(err); $('#pl_status').textContent = ''; $('#pl_result').innerHTML = `<p style="color:var(--red)">Couldn't read that file: ${esc(err.message)}</p>`; }
   };
@@ -4357,7 +4360,7 @@ if (window.YES_ADMIN) {
     if (!isNew && !(m && (method === 'PUT' || method === 'DELETE'))) return apiLocal(method, path, body);
     const old = m ? Mall().calls.find(c => c.id === +m[1]) : null, st = stuAny(isNew ? +body.student_id : old && old.student_id);
     if (!st || !st.src || !syncOn() || syncCfg().role !== 'boss') return apiLocal(method, path, body);   // the admin's own students sync like a mentor's
-    if (typeof can === 'function' && !can('sessions')) { toast("You don't have access to change mentors' sessions. Ask IT."); throw new Error("You don't have access to change mentors' sessions."); }
+    if (typeof can === 'function' && !can('sessions')) { toast("You can't change mentors' sessions."); throw new Error("You don't have access to change mentors' sessions."); }
     const c = { ...(old || {}), ...(body || {}) };
     const req = { action: 'admin-call', student: st.name, by: st.src || '', date: String(c.at).slice(0, 10), time: String(c.at).slice(11, 16), result: c.outcome };
     if (old) { req.oldDate = old.at.slice(0, 10); req.oldTime = old.at.slice(11, 16); }
@@ -4753,7 +4756,7 @@ function openSync() {
   const c = syncCfg(), L = (typeof loginInfo === 'function' && loginInfo()) || {}, boss = c.role === 'boss';
   openModal(`<div class="m-head"><h2>Sharing with your admin</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body">
-    <p class="muted sm" style="margin:0">${boss ? 'Everyone\'s students and pull-outs come in every minute.' : 'Your students and pull-outs are shared with your admin a few seconds after each change.'}</p>
+    <p class="muted sm" style="margin:0">${boss ? 'Updates every minute.' : 'Your changes go to your admin right away.'}</p>
     <div class="muted sm">${syncOn() ? (SY.err ? `<span style="color:var(--red)">${esc(SY.err)}</span>` : SY.last ? 'Last synced ' + fmtTime(SY.last) : 'Connected') : L.offline ? 'Working offline. Sign out and sign back in with your passcode to share.' : 'Not connected.'}</div>
     ${boss ? '' : `<label class="row"><input type="checkbox" id="sy_noids" ${c.noIds === false ? '' : 'checked'}> Don't send student ID numbers</label>`}
     <label class="row"><input type="checkbox" id="sy_on" ${c.on === false ? '' : 'checked'}> ${boss ? 'Keep updating' : 'Share with my admin'}</label>
@@ -4778,7 +4781,7 @@ async function noteRefresh(c = syncCfg()) {
     const first = SY.noteSig == null; SY.noteSig = sig; SY.notes = j.notes || [];
     store.set('yes.notes.' + LS_KEY, sig);
     if ($('#modalWrap').hidden && $('#popover').hidden) render();
-    if (!first && c.role !== 'boss' && SY.notes.length) toast('Your admin pinned a note on a student. Look for the Note tag on the Mentoring tab.', { duration: 8000 });
+    if (!first && c.role !== 'boss' && SY.notes.length) toast('New note from your admin on the Mentoring tab.', { duration: 8000 });
   } catch { /* script may be older: no notes */ }
 }
 function adminNote(s) {
@@ -4845,7 +4848,7 @@ async function openSend(edit) {
       <label class="row"><input type="radio" name="an_to" value="some" ${a.to !== 'all' ? 'checked' : ''}> Just these mentors:</label>
       <div id="an_people" class="row" style="flex-wrap:wrap;gap:4px 14px;padding-left:22px">${names.map(n => { const r = canReceive(n); return `<label class="row"><input type="checkbox" value="${esc(n)}" ${a.to !== 'all' && a.to.some(t => t.toLowerCase() === n.toLowerCase()) ? 'checked' : ''}> ${esc(n)}${r === 'no-login' ? ' <span class="muted sm" style="color:var(--peach)">(no passcode yet)</span>' : r === 'not-signed-in' ? ' <span class="muted sm" style="color:var(--peach)">(hasn\'t signed in yet)</span>' : ''}</label>`; }).join('') || '<span class="muted sm">No mentors have synced yet.</span>'}</div>
     </div>
-    ${SY.users && teamNames().some(n => canReceive(n) !== 'yes') ? '<div class="muted sm">Mentors marked in orange get it as soon as they sign in with their passcode (make one under <b>Logins</b>).</div>' : ''}
+    ${SY.users && teamNames().some(n => canReceive(n) !== 'yes') ? '<div class="muted sm">Orange = they get it when they sign in.</div>' : ''}
     <div id="an_msg" class="muted sm"></div>
     ${list.length ? `<h4 style="margin:14px 0 4px">Already sent</h4><div class="an-list">${list.map(x => `<div class="an-item" data-anid="${esc(x.id)}"><div><b>${esc(x.title)}</b> <span class="muted sm">${x.kind === 'reminder' ? 'reminder' : 'event'} · ${fmtDateShort(parseD(x.date))}${x.time ? ' ' + fmtTime(parseD(x.date + 'T' + x.time)) : ''} · to ${esc(annToText(x.to))}</span></div><span><button class="btn sm" data-anedit>Change</button> <button class="btn sm" data-andel>Delete</button></span></div>`).join('')}</div>` : ''}
   </div>
@@ -5005,7 +5008,7 @@ function showLogin(msg) {
     const name = $('#yl_name').value.trim(); if (!name) return err('Put your name in first.');
     store.set(LOGIN_KEY, JSON.stringify({ name, role: 'mentor', offline: true, at: ymd(new Date()) }));
     syncSave({ ...syncCfg(), name, on: false }); done();
-    toast('Working offline. Sign in with your passcode later to share with your admin.', { duration: 8000 });
+    toast('Offline. Sign in later to share.', { duration: 8000 });
   });
   $('#yl_sample') && ($('#yl_sample').onclick = () => { store.set(LOGIN_KEY, JSON.stringify({ name: 'Admin', role: 'boss', sample: true, at: ymd(new Date()) })); done(); });
   $('#yl_form').onsubmit = async e => {
@@ -5057,7 +5060,7 @@ function whoMenu() {
   const L = loginInfo() || {}, mode = loginMode();
   openModal(`<div class="m-head"><h2>${esc(L.role === 'boss' ? whoLabel() : L.name || '')}</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body">
-    <p class="muted sm" style="margin:0">${L.offline ? 'Working offline. Nothing is being shared.' : mode === 'test' ? 'Test copy. Signing out lets you pick someone else (this test copy gets reset).' : syncStatus() === 'problem' ? `<span style="color:var(--red)">Sync problem: ${esc(SY.err)}</span>` : SY.last ? 'Shared with your admin at ' + fmtTime(SY.last) + '.' : 'Signed in.'}</p>
+    <p class="muted sm" style="margin:0">${L.offline ? 'Offline. Not sharing.' : mode === 'test' ? 'Test copy.' : syncStatus() === 'problem' ? `<span style="color:var(--red)">Sync problem: ${esc(SY.err)}</span>` : SY.last ? 'Shared with your admin at ' + fmtTime(SY.last) + '.' : 'Signed in.'}</p>
     ${mode === 'mentor' || mode === 'test' ? '' : ''}
     ${mode !== 'test' ? `<label class="row"><input type="checkbox" id="wo_wipe"> Also remove ${mode === 'mentor' ? 'my students and pull-outs' : 'the team data'} from this computer (for shared computers)</label>` : ''}
   </div>
@@ -5095,7 +5098,7 @@ async function checkOwner() {
   if (o.trim().toLowerCase() !== String(L.name).trim().toLowerCase()) {
     switchPerson(L.name, '');
     await reload(); renderWho();
-    toast(`Showing ${L.name}'s calendar. The last person's calendar is put aside for when they sign in again.`, { duration: 9000 });
+    toast(`Showing ${L.name}'s calendar.`, { duration: 9000 });
   }
 }
 function switchPerson(name, prevName) {
@@ -5133,7 +5136,7 @@ async function offerPlanner() {
   const came = P.checkins.filter(c => c.outcome === 'reached').length;
   openModal(`<div class="m-head"><h2>Load your students?</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body"><p style="margin:0">${P.owner ? `You work with <b>${esc(P.owner)}'s</b> students. Load her planner: <b>${P.roster.length} students</b> and <b>${P.checkins.length} pull-outs</b>? They stay ${esc(P.owner)}'s students; you can switch between <b>Only my students</b> and <b>My students + ${esc(P.owner)}'s</b> on the Mentoring tab.` : `Your planner is ready: <b>${P.roster.length} students</b> and <b>${P.checkins.length} pull-outs</b> (${came} came in, ${P.checkins.length - came} didn't). Load them into your calendar?`}</p>
-  <p class="muted sm">You can also use Import planner later for a newer copy. Importing the same pull-outs twice won't make duplicates.</p></div>
+  <p class="muted sm">You can import again later. It won't make doubles.</p></div>
   <div class="m-foot"><button class="btn" data-x>Not now</button><button class="btn primary" id="kp_go">Load my students</button></div>`);
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
   $('#kp_go').onclick = async () => {
@@ -5332,17 +5335,17 @@ async function itUpdatesTab(el) {
   const whenTxt = when && !isNaN(new Date(when)) ? new Date(when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   const files = (cmp?.files || []).map(f => f.filename);
   const tok = ghTok();
-  el.innerHTML = `${br ? `<div class="it-chk"><h4>🟡 An update is waiting</h4>
+  el.innerHTML = `${br ? `<div class="it-chk"><h4>Update waiting</h4>
       <div><b>${esc(title)}</b></div>
       <div class="muted sm">Made ${esc(itAgo(br.commit.commit.author.date))}${whenTxt ? ` · scheduled to go live around <b>${esc(whenTxt)}</b>` : ''}</div>
       <div class="muted sm">Pages: ${files.length ? files.map(esc).join(', ') : '(no changes from what\'s live)'}</div>
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn primary" id="up_go" ${tok ? '' : 'disabled'}>Push it live now</button>
-      <span class="muted sm">${tok ? 'Replaces the scheduled push: once it\'s live, the scheduled one has nothing left to do.' : 'Add a GitHub token below first.'}</span></div>
+      <span class="muted sm">${tok ? 'Goes live now instead of on schedule.' : 'Add a GitHub token below first.'}</span></div>
       <div id="up_msg" class="sm" style="margin-top:6px"></div></div>`
-    : `<div class="it-chk"><h4>🟢 Nothing waiting</h4><div class="muted sm">The real pages already have the newest update. When a new one is ready it shows up here.</div></div>`}
+    : `<div class="it-chk"><h4>Nothing waiting</h4><div class="muted sm">Real pages are up to date.</div></div>`}
     <div class="it-chk"><h4>GitHub token ${tok ? '<span class="chip">saved on this computer</span>' : ''}</h4>
       ${tok ? `<div class="row" style="gap:8px"><button class="linkbtn sm" id="up_forget">Forget the token</button></div>` : `
-      <div class="muted sm">Pushing needs a GitHub token. Make one at github.com → Settings → Developer settings → Fine-grained tokens: Repository access <b>Only yes-calendar</b>, permission <b>Contents: Read and write</b>. It's only kept in this browser.</div>
+      <div class="muted sm">Needs a GitHub fine-grained token for <b>yes-calendar</b> with <b>Contents: Read and write</b>. Kept in this browser only.</div>
       <div class="row" style="gap:6px;margin-top:6px"><input id="up_tok" type="password" placeholder="github_pat_..." style="flex:1" autocomplete="off"><button class="btn" id="up_save">Save</button></div>`}
     </div>
     <div class="row" style="margin-top:6px"><button class="btn" id="up_again">Check again</button></div>`;
@@ -5395,20 +5398,20 @@ async function itAdminTab(el, shown = '') {
     </tbody></table>
     <div class="ad-add"><div class="row" style="gap:8px;flex-wrap:wrap"><b>Add an admin</b><input id="ad_nn" placeholder="Their name" style="flex:1;min-width:160px">${roleSel('admin', 'ad_nr')}<button class="btn primary" id="ad_add">Add admin</button></div>${permBoxes(['sessions', 'send', 'notes', 'own'])}</div>
     <div id="ad_codebox">${shown}</div>
-    <div class="muted sm">Every admin can see all the mentors' calendars, the coverage grid and reports. The boxes add what else they can do. A <b>Director</b> also gets the Overview: progress for every school against the goals, each admin's activity and their students. Each new admin gets their own code and signs in on the admin page with it.</div>`
+    <div class="muted sm">Every admin sees all calendars and reports. Boxes add more. Each admin gets their own code.</div>`
     : '<p class="muted">Adding more admins needs the team script v24.</p>'}
     <h4>See it as the admin does</h4>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="ad_as">Switch to the admin's view</button><button class="btn primary" id="ad_asdir">Switch to the director's view</button><span class="muted sm">Same calendar without the IT tools, the way they see it (the director's view opens on the director dashboard). A bar at the top switches back.</span></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="ad_as">Switch to the admin's view</button><button class="btn primary" id="ad_asdir">Switch to the director's view</button><span class="muted sm">See it the way they do. The bar at the top switches back.</span></div>
     <h4>${esc(main)}'s students</h4>
     <div class="row" style="gap:8px;flex-wrap:wrap"><span>${mine.length} student${mine.length === 1 ? '' : 's'} · ${sess.length} session${sess.length === 1 ? '' : 's'}${last ? ' · last on ' + esc(fmtDateShort(parseD(last.slice(0, 10)))) : ''}</span>
       <button class="btn" id="ad_open">Open ${esc(main)}'s students</button></div>
-    <div class="muted sm">Adding, changing or deleting them here (roster, sessions) goes to the admin's own calendar too, like their other computers.</div>
+    <div class="muted sm">Changes here go to the admin's calendar too.</div>
     <h4>Where admins are signed in</h4>
     ${r.devices.length ? `<table class="team-tbl"><thead><tr><th>Admin</th><th>Computer</th><th>Signed in</th><th>Last used</th><th></th></tr></thead><tbody>${r.devices.map(d => `<tr><td>${esc(d.who || main)}</td><td>${esc(d.name)}</td><td>${esc(d.first)}</td><td>${esc(d.last)}</td><td><button class="btn sm" data-adout="${esc(d.id)}">Sign out</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">No admin computers seen yet (they show up once the admin page is open with this script version).</p>'}
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn danger" id="ad_outall">Sign every admin out everywhere</button><button class="btn" id="ad_code">Change the admin code</button></div>
-    <div class="muted sm">Signing out sends the admin back to the sign-in screen; the admin code still works. Lost or shared code: change it instead.</div>
+    <div class="muted sm">Their code still works after. If it leaked, change it.</div>
     <h4>Settings for the admin's calendar</h4>
-    <div class="muted sm" style="margin-bottom:6px">Leave a box blank to keep the admin's own setting. Saved settings reach the admin's calendar within about 30 seconds${r.confAt ? ` · last saved ${esc(r.confAt)}` : ''}.</div>
+    <div class="muted sm" style="margin-bottom:6px">Blank = keep theirs${r.confAt ? ` · last saved ${esc(r.confAt)}` : ''}.</div>
     <div class="row" style="gap:8px;flex-wrap:wrap">
       <label class="field"><span>Daily goal</span><input type="number" min="0" id="ad_d" value="${v(cf.dailyGoal)}" style="width:90px"></label>
       <label class="field"><span>Weekly goal</span><input type="number" min="0" id="ad_w" value="${v(cf.weeklyGoal)}" style="width:90px"></label>
@@ -5431,7 +5434,7 @@ async function itAdminTab(el, shown = '') {
   $('#ad_open').onclick = () => { closeModal(); if (S.view !== 'mentor') setView('mentor'); setViewAs('__me__'); };
   $('#ad_code').onclick = () => openIT('security', true);
   $$('#it_body [data-adout]').forEach(b => { b.onclick = async () => { b.disabled = true; try { await itCall({ action: 'it-admin-out', dev: b.dataset.adout }); toast('Signed out. That computer goes back to the sign-in screen.'); itAdminTab(el); } catch (e) { b.disabled = false; toast(e.message); } }; });
-  const showCode = (name, code) => `<div class="ad-code"><div>Give this code to <b>${esc(name)}</b>. It's shown only this once:</div><div class="row" style="gap:8px"><code>${esc(code)}</code><button class="btn sm" data-copy="${esc(code)}">Copy</button></div><div class="muted sm">They open the admin page and put it in the Admin code box.</div></div>`;
+  const showCode = (name, code) => `<div class="ad-code"><div>Give this code to <b>${esc(name)}</b>. It's shown only this once:</div><div class="row" style="gap:8px"><code>${esc(code)}</code><button class="btn sm" data-copy="${esc(code)}">Copy</button></div></div>`;
   const perms = box => [...box.querySelectorAll('[data-perm]:checked')].map(x => x.dataset.perm);
   const adm = async (body, after) => { try { const j = await itCall(body); await after(j); } catch (e) { toast(e.message); } };
   if (A) {
@@ -5512,16 +5515,16 @@ function itMentorsTab(el) {
         <td>${g ? '✓ ' + esc(g) : '<span class="muted">not connected</span>'}</td>
         <td>${u ? u.devices : '<span class="muted">no login</span>'}</td>
         <td>${e ? `<span class="sm" title="${esc(e.message)}">${esc(e.when)} · ${esc(e.where)}: ${esc(e.message.slice(0, 50))}</span>` : '<span class="muted">none</span>'}</td></tr>`; }).join('')}</tbody></table>
-    <div class="muted sm" style="margin-top:6px">"Last sync" turns orange after a day: that mentor's calendar hasn't been open, so planner Sheet changes aren't reaching the team Sheet.</div>`;
+    <div class="muted sm" style="margin-top:6px">Orange = their calendar hasn't been open in a day.</div>`;
 }
 // IT → Problems: reports with the steps before the problem and a screenshot (script v31+)
 async function itReportsBox(box) {
   let r; try { r = await itCall({ action: 'it-reports' }); } catch (e) { box.innerHTML = /Unknown|not.*action/i.test(e.message) ? '' : `<p class="muted sm">Couldn't load reports: ${esc(e.message)}</p>`; return; }
   if (!box.isConnected) return;
   const reps = r.reports || [];
-  box.innerHTML = `<div class="it-chk"><h4>📸 Reports with details <span class="muted">(${reps.length})</span>${reps.length ? ' <button class="btn sm" id="rep_clr">Delete all</button>' : ''}</h4>
-    <div class="muted sm">Crashes on someone's calendar and "Report a problem" from the sidebar, with the clicks right before it and a picture of the screen.</div>
-    ${reps.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th></th><th>Problem</th><th></th></tr></thead><tbody>${reps.map((x, i) => `<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(x.who)}</td><td><span class="chip">${esc(x.kind)}</span></td><td>${esc(x.note || x.message)}${x.shot ? ' 📷' : ''}</td><td style="white-space:nowrap"><button class="btn sm" data-rep="${i}">Open</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted sm">None yet.</p>'}</div>`;
+  box.innerHTML = `<div class="it-chk"><h4>Reports <span class="muted">(${reps.length})</span>${reps.length ? ' <button class="btn sm" id="rep_clr">Delete all</button>' : ''}</h4>
+    
+    ${reps.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th></th><th>Problem</th><th></th></tr></thead><tbody>${reps.map((x, i) => `<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(x.who)}</td><td><span class="chip">${esc(x.kind)}</span></td><td>${esc(x.note || x.message)}${x.shot ? ' <span class="muted">(pic)</span>' : ''}</td><td style="white-space:nowrap"><button class="btn sm" data-rep="${i}">Open</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted sm">None yet.</p>'}</div>`;
   $('#rep_clr') && ($('#rep_clr').onclick = async () => { if (!confirm('Delete every report?')) return; await itCall({ action: 'it-report-del', id: 'all' }); itReportsBox(box); });
   box.querySelectorAll('[data-rep]').forEach(b => { b.onclick = () => itReportOpen(box, reps[+b.dataset.rep]); });
 }
@@ -5556,7 +5559,7 @@ async function itProblemsTab(el) {
     <div id="it_reps"><p class="muted sm">Loading reports...</p></div>
     ${r.cleared ? `<p style="color:var(--green);margin:0 0 8px">Cleared ${r.cleared} problem${r.cleared === 1 ? '' : 's'} from older versions: fixed by an update.</p>` : ''}
     ${errs.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th>Where</th><th>Problem</th><th>Device</th><th></th></tr></thead><tbody>${errs.map((x, i) => `<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(x.who)}</td><td>${esc(x.where)}</td><td>${esc(x.message)}</td><td class="muted sm">${esc(x.device)}</td><td><button class="btn sm" data-errfix="${i}" title="Remove this problem (every time it was logged)">Fixed</button></td></tr>`).join('')}</tbody></table>`
-      : '<p style="color:var(--green)">No problems reported. 🎉</p>'}`;
+      : '<p style="color:var(--green)">No problems reported.</p>'}`;
   if ($('#it_reps')) itReportsBox($('#it_reps'));
   $('#it_errclr').onclick = async () => { if (!confirm('Clear the problem list?')) return; await itCall({ action: 'it-errors-clear' }); itProblemsTab(el); };
   $$('#it_body [data-errfix]').forEach(b => { b.onclick = async () => { b.disabled = true; try { const j = await itCall({ action: 'it-errors-fix', message: errs[+b.dataset.errfix].message }); toast(`Marked fixed${j.cleared > 1 ? ` (${j.cleared} reports)` : ''}.`); itProblemsTab(el); } catch (e) { b.disabled = false; toast(e.message); } }; });
@@ -5581,13 +5584,13 @@ async function itCheckTab(el) {
   (d.tabs.Students || []).forEach(r => { const k = lc(r[2]); (multi.get(k) || multi.set(k, new Set()).get(k)).add(r[0]); });
   for (const [name, by] of multi) { const list = [...by]; if (list.length < 2) continue; const helper = list.every(a => list.some(b => a !== b && (helps[lc(a)] === lc(b) || helps[lc(b)] === lc(a)))); if (!helper) twice.push([name, list]); }
   const rows = (list, cols) => list.slice(0, 200).map(r => `<tr>${cols.map(i => `<td class="sm">${esc(r[i])}</td>`).join('')}</tr>`).join('');
-  const section = (id, title, list, body, fix) => `<div class="it-chk"><h4>${list.length ? '⚠️' : '✓'} ${title} <span class="muted">(${list.length})</span>${list.length && fix ? ` <button class="btn sm" data-fix="${id}">${fix}</button>` : ''}</h4>${list.length ? body : ''}</div>`;
-  el.innerHTML = `<p class="muted sm" style="margin-top:0">Checked ${(d.tabs.Students || []).length} students and ${(d.tabs['Pull-outs'] || []).length} pull-outs. Fixes take the rows off the team Sheet; mentors' calendars follow on their next sync. A backup is made every night, so a mistake can be undone from Maintenance.</p>
+  const section = (id, title, list, body, fix) => `<div class="it-chk"><h4>${title} <span class="muted">(${list.length})</span>${list.length && fix ? ` <button class="btn sm" data-fix="${id}">${fix}</button>` : ''}</h4>${list.length ? body : ''}</div>`;
+  el.innerHTML = `<p class="muted sm" style="margin-top:0">Checked ${(d.tabs.Students || []).length} students and ${(d.tabs['Pull-outs'] || []).length} pull-outs. Fixes can be undone from a backup in Maintenance.</p>
     ${section('future', 'Pull-outs dated in the future', future, `<table class="team-tbl"><tbody>${rows(future, [0, 1, 2, 3, 4])}</tbody></table>`, 'Remove them')}
     ${section('bad', 'Pull-outs with a broken date or time', bad, `<table class="team-tbl"><tbody>${rows(bad, [0, 1, 2, 3, 4])}</tbody></table>`, 'Remove them')}
     ${section('orphan', "Pull-outs whose student isn't on that mentor's list", orphan, `<table class="team-tbl"><tbody>${rows(orphan, [0, 1, 2, 3, 4])}</tbody></table>`, 'Remove them')}
-    ${section('dupday', 'The same student twice on one day (same mentor)', dupDay, `<div class="muted sm">Sometimes real (pulled out in two periods). Check before removing.</div><table class="team-tbl"><tbody>${dupDay.slice(0, 200).map(([a, b]) => `<tr><td>${esc(a[0])}</td><td>${esc(a[1])}</td><td>${esc(a[2])}</td><td>${esc(a[3])} ${esc(a[4])}</td><td>${esc(b[3])} ${esc(b[4])}</td></tr>`).join('')}</tbody></table>`)}
-    ${section('twice', 'Students on two mentors\' lists', twice, `<div class="muted sm">Helpers working someone's students (like Abel with Daisy) are left out. Move or remove the extra copy on the student-moving site, or take it off here.</div><table class="team-tbl"><tbody>${twice.map(([n, by]) => `<tr><td>${esc(n)}</td><td>${by.map(b => `${esc(b)} <button class="linkbtn sm" data-rmstu="${esc(b)}|${esc(n)}">take off ${esc(b)}'s list</button>`).join(' · ')}</td></tr>`).join('')}</tbody></table>`)}
+    ${section('dupday', 'The same student twice on one day (same mentor)', dupDay, `<div class="muted sm">Could be real (two periods). Check first.</div><table class="team-tbl"><tbody>${dupDay.slice(0, 200).map(([a, b]) => `<tr><td>${esc(a[0])}</td><td>${esc(a[1])}</td><td>${esc(a[2])}</td><td>${esc(a[3])} ${esc(a[4])}</td><td>${esc(b[3])} ${esc(b[4])}</td></tr>`).join('')}</tbody></table>`)}
+    ${section('twice', 'Students on two mentors\' lists', twice, `<div class="muted sm">Helpers like Abel are left out.</div><table class="team-tbl"><tbody>${twice.map(([n, by]) => `<tr><td>${esc(n)}</td><td>${by.map(b => `${esc(b)} <button class="linkbtn sm" data-rmstu="${esc(b)}|${esc(n)}">take off ${esc(b)}'s list</button>`).join(' · ')}</td></tr>`).join('')}</tbody></table>`)}
     <div id="it_chkmsg" class="muted sm"></div>`;
   const run = async (calls, students, what) => {
     if (!confirm(`${what}?`)) return;
@@ -5606,7 +5609,7 @@ async function itPlannerRead(name) {
 }
 async function itNamesTab(el) {
   const h = IT.health.health || {}, fixes = h.fixes || [];
-  el.innerHTML = `<p class="muted sm" style="margin-top:0">Names in the planner Sheet that the reader can't match to a student (short forms, typos). Pick who it means once; every calendar uses the fix from then on.</p>
+  el.innerHTML = `<p class="muted sm" style="margin-top:0">Planner names it couldn't match. Pick who it means once.</p>
     <h4>Saved fixes</h4>${fixes.length ? `<div class="an-list">${fixes.map(f => `<div class="an-item"><span><b>${esc(f.said)}</b> on ${esc(f.mentor)}'s tab → ${esc(f.student)}</span><button class="btn sm" data-fxdel="${esc(f.mentor)}|${esc(f.said)}">Remove</button></div>`).join('')}</div>` : '<p class="muted sm">None yet.</p>'}
     <h4>Find unmatched names</h4><div class="row" style="gap:6px;flex-wrap:wrap">${(h.plannerMentors || []).map(n => `<button class="btn" data-fxscan="${esc(n)}">${esc(n)}'s tab</button>`).join('')}</div>
     <div id="it_fx" style="margin-top:8px"></div>`;
@@ -5629,7 +5632,7 @@ async function itNamesTab(el) {
 }
 async function itCompareTab(el) {
   const h = IT.health.health || {};
-  el.innerHTML = `<p class="muted sm" style="margin-top:0">Puts a mentor's planner Sheet next to what their calendar has sent to the team Sheet, and shows only the differences.</p>
+  el.innerHTML = `<p class="muted sm" style="margin-top:0">Planner vs. calendar, differences only.</p>
     <div class="row" style="gap:6px;flex-wrap:wrap">${(h.plannerMentors || []).map(n => `<button class="btn" data-cmp="${esc(n)}">${esc(n)}</button>`).join('')}</div><div id="it_cmp" style="margin-top:10px"></div>`;
   $$('#it_body [data-cmp]').forEach(b => { b.onclick = async () => {
     const n = b.dataset.cmp, box = $('#it_cmp'); box.innerHTML = `<p class="muted">Reading ${esc(n)}'s planner tab and calendar (can take 20 seconds)...</p>`;
@@ -5644,7 +5647,7 @@ async function itCompareTab(el) {
         ${list('On the planner Sheet, not on the calendar', onlyPlan, v => `<tr><td>${fmtDateShort(parseD(v.date))}</td><td>${esc(v.name)}</td><td>${out(v.outcome)}</td></tr>`)}
         ${list('On the calendar, not on the planner Sheet', onlyCal, c => `<tr><td>${fmtDateShort(parseD(c.date))}</td><td>${esc(c.student)}</td><td>${esc(c.result)}</td></tr>`)}
         ${list('Different result', differ, ([v, c]) => `<tr><td>${fmtDateShort(parseD(v.date))}</td><td>${esc(v.name)}</td><td>planner: ${out(v.outcome)}</td><td>calendar: ${esc(c.result)}</td></tr>`)}
-        <div class="muted sm">Pull-outs logged in the calendar itself (not in the planner) show up in the second list on purpose. Names the planner reader can't match are on the Names tab.</div>`;
+        <div class="muted sm">Pull-outs logged only in the calendar show in the second list.</div>`;
     } catch (e) { box.innerHTML = `<p style="color:var(--red)">${esc(e.message)}</p>`; }
   }; });
 }
@@ -5655,7 +5658,7 @@ async function itAccountsTab(el) {
   const names = [...new Set((IT.health.users || []).map(u => u.name))].sort();
   el.innerHTML = `<h4 style="margin-top:0">Signed-in devices</h4>
     ${r.devices.length ? `<table class="team-tbl"><thead><tr><th>Mentor</th><th>Device</th><th>Signed in</th><th>Last used</th><th></th></tr></thead><tbody>${r.devices.map(d => `<tr data-dv="${esc(d.name)}|${esc(d.dev)}"><td><b>${esc(d.name)}</b></td><td>${esc(d.device)}</td><td class="sm">${esc(itAgo(d.at))}</td><td class="sm">${esc(itAgo(d.last))}</td><td><button class="btn sm" data-dvout>Sign out</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">No one is signed in.</p>'}
-    <div class="muted sm">Lost phone or a shared computer: sign out just that device. The mentor's passcode keeps working everywhere else.</div>
+    <div class="muted sm">Signs out just that device.</div>
     <h4>Logins</h4>${names.length ? `<div class="an-list">${names.map(n => `<div class="an-item" data-acc="${esc(n)}"><b>${esc(n)}</b><span><button class="btn sm" data-accout>Sign out everywhere</button> <button class="btn sm" data-accnew>New passcode</button></span></div>`).join('')}</div>` : '<p class="muted">No logins yet.</p>'}
     <div id="it_accmsg" class="sm" style="margin-top:6px"></div>`;
   $$('#it_body [data-dvout]').forEach(b => { b.onclick = async () => { const [name, dev] = b.closest('[data-dv]').dataset.dv.split('|'); if (!confirm(`Sign ${name} out on this device?`)) return; try { await itCall({ action: 'it-device-out', name, dev }); toast('Signed out that device.'); itAccountsTab(el); } catch (e) { toast(e.message); } }; });
@@ -5670,11 +5673,11 @@ async function itSecurityTab(el) {
   el.innerHTML = `${r.locked ? '<p style="color:var(--red)"><b>Code sign-ins are paused right now</b> (20 wrong codes in 15 minutes).</p>' : ''}
     <h4 style="margin-top:0">Change a code</h4>
     <div class="row" style="gap:6px;flex-wrap:wrap"><select id="cd_which"><option value="boss">Admin code</option><option value="it">IT code</option></select><input id="cd_new" style="width:240px" placeholder="new code (10+ characters)"><button class="btn" id="cd_gen">Make one</button><button class="btn primary" id="cd_go">Change it</button></div>
-    <div class="muted sm">Whoever uses that code types the new one next time. Changing the IT code also updates this page.</div>
+    
     ${r.codeChanges.length ? `<div class="muted sm" style="margin-top:4px">Changed before: ${r.codeChanges.slice().reverse().map(x => `${x.which === 'it' ? 'IT' : 'admin'} ${esc(itAgo(x.at))}`).join(' · ')}</div>` : ''}
     <h4>Wrong codes and passcodes</h4>
     ${r.log.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>What</th><th>Name typed</th><th></th></tr></thead><tbody>${r.log.map(x => `<tr><td class="sm">${esc(itAgo(x.at))}</td><td>${esc(x.what)}</td><td>${esc(x.name || '–')}</td><td class="sm" style="color:var(--red)">${esc(x.note)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No wrong tries. ✓</p>'}
-    <div class="muted sm">A few here are normal (typos). Lots in a row, or names you don't know, can mean someone is guessing.</div>`;
+    <div class="muted sm">A few are normal. Lots in a row = someone guessing.</div>`;
   $('#cd_gen').onclick = () => { $('#cd_new').value = gen(); };
   $('#cd_go').onclick = async () => {
     const which = $('#cd_which').value, code = $('#cd_new').value.trim();
@@ -5693,10 +5696,10 @@ async function itMaintenance(st) {
   const names = [...new Set([...(st.mentors || []).map(m => m.name), ...(st.users || []).map(u => u.name)])].sort((a, b) => a.localeCompare(b));
   $('#it_body').innerHTML = `
     <h4 style="margin:0 0 4px">Everyone's calendars</h4>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="it_reload">Refresh everyone</button><span class="muted sm">Every open calendar and admin page reloads to the newest version within a minute (after any window they have open is closed).</span></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="it_reload">Refresh everyone</button><span class="muted sm">Every open page reloads within a minute.</span></div>
     <h4 style="margin:14px 0 4px">Export / import everything</h4>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="it_export">Download everything (.json)</button><label class="btn">Import a file...<input type="file" id="it_import" accept=".json" hidden></label></div>
-    <div class="muted sm">Students, pull-outs, sent events, notes, planners, Google Calendar links and name fixes (not passcodes). Importing replaces what's on the team Sheet; the current state is saved to Drive first, so it can be undone.</div>
+    <div class="muted sm">Everything except passcodes. Importing replaces the team Sheet (backed up first).</div>
     <h4 style="margin:14px 0 4px">New school year</h4>
     <div class="it-danger"><label class="row"><input type="checkbox" id="yr_keep" checked> Keep each mentor's students (just clear their pull-outs and dates)</label>
       <div class="row" style="gap:8px;margin-top:6px"><input id="yr_confirm" placeholder='type NEW YEAR to confirm' style="width:200px"><button class="btn" id="yr_go" style="color:var(--red)">Start the new year</button></div>
@@ -5708,9 +5711,9 @@ async function itMaintenance(st) {
       return `<tr data-itn="${esc(n)}"><td><b>${esc(n)}</b></td><td>${u ? (u.devices ? `yes · ${u.devices} device${u.devices > 1 ? 's' : ''}` : 'passcode made, not used') : '<span style="color:var(--peach)">none</span>'}</td>
       <td>${m ? esc(syncWhen(m.last)) : '–'}</td><td>${m ? m.students : '–'}</td><td>${m ? m.calls : '–'}</td>
       <td>${m ? '<button class="btn sm" data-itrm>Remove synced data</button>' : ''}</td></tr>`; }).join('')}</tbody></table>
-    <div class="muted sm">"Remove synced data" takes that mentor's students and pull-outs off the Sheet (for test rows or typos like "daizy"). Their login stays. If they sync again, their data comes back.</div>` : '<p class="muted">Nothing on the Sheet yet.</p>'}
+    <div class="muted sm">"Remove synced data" clears their rows from the Sheet. Their login stays.</div>` : '<p class="muted">Nothing on the Sheet yet.</p>'}
     <h4 style="margin:14px 0 4px">Planners</h4>
-    <div class="muted sm">Each mentor's starting students and pull-out history. A mentor gets theirs right after signing in; the admin sees it until the mentor syncs real data. Kept on the Sheet, not in the calendar files.</div>
+    <div class="muted sm">Starting students and history for each mentor.</div>
     <div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0">${(st.planners || []).map(n => `<span class="pl-chip" data-pln="${esc(n)}">${esc(n)} <button class="linkbtn" data-pldel title="Delete this planner">✕</button></span>`).join('') || '<span class="muted sm">None yet.</span>'}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap"><label class="btn">Upload a planner (Excel/PDF)<input type="file" id="it_plfile" accept=".xlsx,.pdf" hidden></label>
       <span class="muted sm">or let</span><input id="it_uses_name" placeholder="mentor" style="width:110px"><span class="muted sm">work with</span><input id="it_uses_of" placeholder="whose students" style="width:130px"><button class="btn" id="it_uses_go">Save</button></div>
@@ -5718,7 +5721,7 @@ async function itMaintenance(st) {
     <div class="it-bk">
       <div class="row" style="gap:8px;flex-wrap:wrap">${st.nightly ? '<b style="color:var(--green)">Nightly backup is on</b>' : st.version >= 6 ? '<b style="color:var(--peach)">Nightly backup is off</b> <button class="btn sm" id="it_nightly">Turn on</button>' : '<b style="color:var(--peach)">Nightly backup needs script v6</b>'}
         <span class="muted sm">${st.lastBackup ? 'Last saved ' + esc(syncWhen(st.lastBackup)) : 'No backups yet'}${st.lastBackupError ? ` · <span style="color:var(--red)">last try failed: ${esc(st.lastBackupError)}</span>` : ''}</span></div>
-      <div class="muted sm">Every night around 2 AM the Sheet is saved to the "Yes Calendar backups" folder in Google Drive. The last 30 are kept. Restoring one puts students, pull-outs, sent events and planners back the way they were. Passcodes stay as they are now, and the current state is saved first so a restore can be undone.</div>
+      <div class="muted sm">Saved every night around 2 AM to Drive (last 30 kept). Restoring backs up first, and passcodes stay.</div>
       <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">${st.version >= 6 ? '<button class="btn" id="it_bknow">Back up now</button><button class="btn" id="it_bklist">Restore a backup...</button>' : ''}<button class="btn" id="it_backup">Download a copy (.json)</button></div>
       <div id="it_bks"></div>
     </div>
@@ -5729,7 +5732,7 @@ async function itMaintenance(st) {
       <label class="row"><input type="checkbox" value="logins"> All mentor logins (everyone needs a new passcode)</label>
       <label class="row"><input type="checkbox" value="planners"> All planners</label>
       <div class="row" style="gap:8px;margin-top:6px"><input id="it_confirm" placeholder='type CLEAR to confirm' style="width:180px"><button class="btn" id="it_wipe" style="color:var(--red)">Clear checked</button></div>
-      <div class="muted sm">Mentors' own calendars keep their copy and send it back on their next sync, unless they're signed out.</div>
+      
     </div>
     <div id="it_msg" class="muted sm"></div>`;
   const msg = (t, bad) => { $('#it_msg').innerHTML = bad ? `<span style="color:var(--red)">${esc(t)}</span>` : esc(t); };
@@ -5796,13 +5799,13 @@ async function itMaintenance(st) {
     const box = $('#it_bks'); box.innerHTML = '<p class="muted sm">Loading backups...</p>';
     try {
       const r = await syncCall({ action: 'it-backups' });
-      if (!r.backups.length) { box.innerHTML = '<p class="muted sm">No backups yet. Press "Back up now" to make the first one.</p>'; return; }
+      if (!r.backups.length) { box.innerHTML = '<p class="muted sm">No backups yet.</p>'; return; }
       box.innerHTML = `<div class="an-list" style="margin-top:6px">${r.backups.map(b => { const d = new Date(b.made); return `<div class="an-item" data-bk="${esc(b.id)}"><span><b>${fmtDateShort(d)} ${fmtTime(d)}</b> <span class="muted sm">${esc((b.name.match(/\(([^)]+)\)\.json$/) || [])[1] || 'nightly')} · ${Math.max(1, Math.round(b.size / 1024))} KB</span></span><button class="btn sm" data-bkgo>Restore</button></div>`; }).join('')}</div>`;
       $$('#it_bks [data-bkgo]').forEach(btn => { btn.onclick = async () => {
         const row = btn.closest('[data-bk]'), when = row.querySelector('b').textContent;
         if (prompt(`Put the team Sheet back to how it was on ${when}?\n\nEverything synced since then is replaced (mentors' calendars send their latest again on their next sync). Type RESTORE to confirm.`) !== 'RESTORE') return msg('Restore cancelled.');
         msg('Restoring...');
-        try { const x = await syncCall({ action: 'it-restore', id: row.dataset.bk }); await reseedTeam(); toast(`Restored the Sheet to ${x.from}. The way it was just before is saved too, in case you need to undo.`, { duration: 10000 }); openIT('maint'); }
+        try { const x = await syncCall({ action: 'it-restore', id: row.dataset.bk }); await reseedTeam(); toast(`Restored to ${x.from}. The old version was saved too.`, { duration: 10000 }); openIT('maint'); }
         catch (e) { msg(e.message, true); }
       }; });
     } catch (e) { box.innerHTML = `<p class="sm" style="color:var(--red)">${esc(e.message)}</p>`; }
@@ -5855,6 +5858,7 @@ function applyData(d) {
 }
 async function reload() { applyData(await api('GET', 'bootstrap')); render(); }
 async function saveSettings(patch) {
+  if (patch && 'theme' in patch) store.set('yes.iytSet.' + LS_KEY, '1');   // a theme picked by hand sticks
   try { S.settings = await api('PUT', 'settings', { ...S.settings, ...patch }); applyTheme(); render(); }
   catch (e) { toast(e.message); }
 }
@@ -7006,7 +7010,7 @@ function openSettings() {
     <div class="set-row"><span>Import .ics into</span><span class="row"><select id="s_impcal">${S.calendars.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><label class="btn">Choose file<input type="file" id="s_imp" accept=".ics,text/calendar" hidden></label></span></div>
     <div class="set-row"><span>Export / print</span><span class="row"><button class="btn" id="s_exp">Export .ics</button><button class="btn" id="s_print">Print</button></span></div>
     <h3>Backup</h3>
-    <p class="muted sm" style="margin:0">Everything is saved in this browser only, so make a backup once in a while.${STORAGE_OK ? '' : ' <b style="color:var(--red)">Saving is blocked here. Download a backup before you close this.</b>'}</p>
+    <p class="muted sm" style="margin:0">Saved in this browser only. Make a backup now and then.${STORAGE_OK ? '' : ' <b style="color:var(--red)">Saving is blocked here. Download a backup before you close this.</b>'}</p>
     <div class="row"><button class="btn" id="s_backup">Download backup</button><label class="btn">Restore<input type="file" id="s_restore" accept=".json,application/json" hidden></label><button class="btn danger" id="s_wipe">Erase all</button></div>
     <div class="muted sm">v${esc(VERSION)} · ${S.events.length} events · ${S.tasks.length} tasks</div>
   </div>`);
