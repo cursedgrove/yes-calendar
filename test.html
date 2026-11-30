@@ -4312,6 +4312,17 @@ async function screenShot() {
     return out.length <= 260000 ? out : '';
   } catch { return ''; }
 }
+// "IT fixed the problem you reported": checked every few minutes (script v32+)
+let REP_NEWS_AT = 0;
+async function reportNewsCheck() {
+  if (typeof syncOn !== 'function' || !syncOn() || Date.now() - REP_NEWS_AT < 180000) return;
+  REP_NEWS_AT = Date.now();
+  try {
+    const j = await syncCall({ action: 'report-news' });
+    for (const x of (j && j.news) || []) toast(`IT fixed the problem you reported${x.what ? ` ("${String(x.what).slice(0, 60)}")` : ''}.${x.note ? ' ' + x.note : ''}`, { duration: 30000 });
+  } catch { /* older script: nothing to check */ }
+}
+setInterval(reportNewsCheck, 60000); setTimeout(reportNewsCheck, 20000);
 let REP_LAST_SHOT = 0;
 async function sendReport(o, withShot) {
   try {
@@ -5543,7 +5554,7 @@ async function itReportsBox(box) {
   const reps = r.reports || [];
   box.innerHTML = `<div class="it-chk"><h4>Reports <span class="muted">(${reps.length})</span>${reps.length ? ' <button class="btn sm" id="rep_clr">Delete all</button>' : ''}</h4>
     
-    ${reps.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th></th><th>Problem</th><th></th></tr></thead><tbody>${reps.map((x, i) => `<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(x.who)}</td><td><span class="chip">${esc(x.kind)}</span></td><td>${esc(x.note || x.message)}${x.shot ? ' <span class="muted">(pic)</span>' : ''}</td><td style="white-space:nowrap"><button class="btn sm" data-rep="${i}">Open</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted sm">None yet.</p>'}</div>`;
+    ${reps.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th></th><th>Problem</th><th></th></tr></thead><tbody>${reps.map((x, i) => `<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(x.who)}</td><td><span class="chip">${esc(x.kind)}</span>${x.fixed ? ' <span class="chip" style="color:var(--green)">Fixed</span>' : ''}</td><td>${esc(x.note || x.message)}${x.shot ? ' <span class="muted">(pic)</span>' : ''}</td><td style="white-space:nowrap"><button class="btn sm" data-rep="${i}">Open</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted sm">None yet.</p>'}</div>`;
   $('#rep_clr') && ($('#rep_clr').onclick = async () => { if (!confirm('Delete every report?')) return; await itCall({ action: 'it-report-del', id: 'all' }); itReportsBox(box); });
   box.querySelectorAll('[data-rep]').forEach(b => { b.onclick = () => itReportOpen(box, reps[+b.dataset.rep]); });
 }
@@ -5553,12 +5564,21 @@ async function itReportOpen(box, x) {
     <div class="it-chk"><h4><span class="chip">${esc(x.kind)}</span> ${esc(x.who)} · ${esc(x.when)}</h4>
       ${x.note ? `<div style="white-space:pre-wrap;margin:4px 0 8px">${esc(x.note)}</div>` : ''}
       ${x.kind !== 'Reported' ? `<div><b>Problem:</b> ${esc(x.message)}${x.where ? ` <span class="muted">(${esc(x.where)})</span>` : ''}</div>` : ''}
+      <div id="rep_fix" style="margin:8px 0">${x.fixed ? `<span style="color:var(--green)"><b>Fixed</b> ${esc(x.fixed)}</span>${x.fixNote ? ` · ${esc(x.fixNote)}` : ''} <span class="muted sm">${x.fixSeen ? `· ${esc(x.who)} saw it ${esc(x.fixSeen)}` : `· ${esc(x.who)} hasn't seen it yet`}</span>` : `<div class="row" style="gap:6px"><input id="rep_fixnote" placeholder="What you did (optional)" style="flex:1" maxlength="300"><button class="btn primary" id="rep_fixgo">It's fixed</button></div>`}</div>
       <div class="muted sm">${esc(x.page)} · ${esc(x.device)} · version ${esc(x.build)}${x.build && x.build !== YES_BUILD ? ' <span style="color:var(--peach)">(older than now)</span>' : ''}</div></div>
     <div style="display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:10px;align-items:start">
       <div class="it-chk"><h4>What they did right before</h4>${(x.steps || []).length ? `<ol style="margin:0;padding-left:18px;font-size:12.5px">${x.steps.map(s => `<li><span class="muted">${esc(s[0])}</span> <b>${esc(s[1])}</b> ${esc(s[2])}</li>`).join('')}</ol>` : '<span class="muted sm">Nothing recorded.</span>'}</div>
       <div class="it-chk" id="rep_shot"><h4>Screen</h4>${x.shot ? '<span class="muted sm">Loading picture...</span>' : '<span class="muted sm">No picture with this one.</span>'}</div>
     </div>`;
   $('#rep_back').onclick = () => itShow();
+  $('#rep_fixgo') && ($('#rep_fixgo').onclick = async () => {
+    const b = $('#rep_fixgo'), note = $('#rep_fixnote').value.trim(); b.disabled = true; b.textContent = 'Sending...';
+    try {
+      await itCall({ action: 'it-report-fix', id: x.id, note });
+      x.fixed = 'just now'; x.fixNote = note; x.fixSeen = '';
+      $('#rep_fix').innerHTML = `<span style="color:var(--green)"><b>Fixed</b> just now</span>${note ? ` · ${esc(note)}` : ''} <span class="muted sm">· ${esc(x.who)} will see it within a few minutes</span>`;
+    } catch (e) { b.disabled = false; b.textContent = "It's fixed"; toast(/Unknown action|Only the admin/.test(e.message) ? 'The team script needs updating first (v32).' : "Couldn't save: " + e.message); }
+  });
   $('#rep_del').onclick = async () => { await itCall({ action: 'it-report-del', id: x.id }); toast('Report deleted.'); itShow(); };
   if (!x.shot) return;
   try {
