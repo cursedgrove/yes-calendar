@@ -5169,7 +5169,7 @@ async function openLogins(made) {
 
 /* ---------- IT tools: tabs ---------- */
 const IT = { tab: 'status', health: null, ms: 0 };
-const IT_TABS = [['status', 'Status'], ['mentors', 'Mentors'], ['admin', 'Admin'], ['problems', 'Problems'], ['check', 'Data check'], ['names', 'Names'], ['compare', 'Compare'], ['accounts', 'Accounts'], ['security', 'Security'], ['maint', 'Maintenance']];
+const IT_TABS = [['status', 'Status'], ['mentors', 'Mentors'], ['admin', 'Admin'], ['problems', 'Problems'], ['check', 'Data check'], ['names', 'Names'], ['compare', 'Compare'], ['accounts', 'Accounts'], ['security', 'Security'], ['maint', 'Maintenance'], ...(window.YES_ADMIN?.it ? [['updates', 'Updates']] : [])];
 const itAgo = iso => { if (!iso) return 'never'; const d = new Date(String(iso).replace(' ', 'T')); if (isNaN(d)) return String(iso); const m = Math.round((Date.now() - d) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 const itCall = body => syncCall(body);
 async function openIT(tab, quick) {   // quick: show what we have right away (IT tools button, switching tabs)
@@ -5191,6 +5191,70 @@ async function openIT(tab, quick) {   // quick: show what we have right away (IT
   IT.ms = Math.round(performance.now() - t0);
   IT.ping = await ping;
   if (!had || ['status', 'mentors'].includes(IT.tab)) itShow();   // don't redraw a tab someone may be typing in
+}
+/* ---------- IT tools → Updates: push a waiting update live from here (GitHub) ----------
+   Claude puts the next real-page update on the "pending-update" branch and pushes it later on a schedule.
+   Pushing it here first wins: the branch is merged into main and removed, so the scheduled push finds nothing left to do. */
+const GH_REPO = 'cursedgrove/yes-calendar', GH_BRANCH = 'pending-update', GH_TOK = 'yes.ghToken';
+const ghTok = () => store.get(GH_TOK) || '';
+async function gh(path, method = 'GET', body) {
+  const tok = ghTok();
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}${path}`, { method, cache: 'no-store', headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(tok ? { Authorization: 'Bearer ' + tok } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 404 && method === 'GET') return null;
+  if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch { /* no body */ } throw new Error(r.status === 401 ? 'GitHub turned down the token (expired or typed wrong?)' : r.status === 403 || (r.status === 404 && method !== 'GET') ? "The token isn't allowed to change this repo. Give it Contents: Read and write on yes-calendar." : `GitHub said ${r.status}${m ? ': ' + m : ''}`); }
+  return r.status === 204 ? {} : r.json();
+}
+async function itUpdatesTab(el) {
+  el.innerHTML = '<p class="muted">Checking GitHub...</p>';
+  let br, cmp;
+  try { br = await gh('/branches/' + GH_BRANCH); if (br) cmp = await gh(`/compare/main...${GH_BRANCH}`); }
+  catch (e) { if (el.dataset.tab === 'updates') el.innerHTML = `<p style="color:var(--red)">Couldn't reach GitHub: ${esc(e.message)}</p>`; return; }
+  if (el.dataset.tab !== 'updates') return;
+  const msg = br ? br.commit.commit.message : '', title = msg.split('\n')[0], when = (msg.match(/^Goes live by: (.+)$/m) || [])[1];
+  const whenTxt = when && !isNaN(new Date(when)) ? new Date(when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const files = (cmp?.files || []).map(f => f.filename);
+  const tok = ghTok();
+  el.innerHTML = `${br ? `<div class="it-chk"><h4>🟡 An update is waiting</h4>
+      <div><b>${esc(title)}</b></div>
+      <div class="muted sm">Made ${esc(itAgo(br.commit.commit.author.date))}${whenTxt ? ` · scheduled to go live around <b>${esc(whenTxt)}</b>` : ''}</div>
+      <div class="muted sm">Pages: ${files.length ? files.map(esc).join(', ') : '(no changes from what\'s live)'}</div>
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn primary" id="up_go" ${tok ? '' : 'disabled'}>Push it live now</button>
+      <span class="muted sm">${tok ? 'Replaces the scheduled push: once it\'s live, the scheduled one has nothing left to do.' : 'Add a GitHub token below first.'}</span></div>
+      <div id="up_msg" class="sm" style="margin-top:6px"></div></div>`
+    : `<div class="it-chk"><h4>🟢 Nothing waiting</h4><div class="muted sm">The real pages already have the newest update. When a new one is ready it shows up here.</div></div>`}
+    <div class="it-chk"><h4>GitHub token ${tok ? '<span class="chip">saved on this computer</span>' : ''}</h4>
+      ${tok ? `<div class="row" style="gap:8px"><button class="linkbtn sm" id="up_forget">Forget the token</button></div>` : `
+      <div class="muted sm">Pushing needs a GitHub token. Make one at github.com → Settings → Developer settings → Fine-grained tokens: Repository access <b>Only yes-calendar</b>, permission <b>Contents: Read and write</b>. It's only kept in this browser.</div>
+      <div class="row" style="gap:6px;margin-top:6px"><input id="up_tok" type="password" placeholder="github_pat_..." style="flex:1" autocomplete="off"><button class="btn" id="up_save">Save</button></div>`}
+    </div>
+    <div class="row" style="margin-top:6px"><button class="btn" id="up_again">Check again</button></div>`;
+  $('#up_again').onclick = () => itUpdatesTab(el);
+  $('#up_save') && ($('#up_save').onclick = () => { const v = $('#up_tok').value.trim(); if (!v) return $('#up_tok').focus(); store.set(GH_TOK, v); itUpdatesTab(el); });
+  $('#up_forget') && ($('#up_forget').onclick = () => { try { localStorage.removeItem(GH_TOK); } catch { /* blocked */ } itUpdatesTab(el); });
+  const go = $('#up_go'); if (!go) return;
+  go.onclick = async () => {
+    if (!go.dataset.sure) { go.dataset.sure = 1; go.textContent = 'Click again to push it live'; setTimeout(() => { if (go.isConnected) { delete go.dataset.sure; go.textContent = 'Push it live now'; } }, 5000); return; }
+    go.disabled = true; const say = (t, bad) => { const m = $('#up_msg'); if (m) { m.style.color = bad ? 'var(--red)' : ''; m.textContent = t; } };
+    try {
+      say('Pushing...');
+      const main = await gh('/git/ref/heads/main'), pend = await gh('/git/ref/heads/' + GH_BRANCH);
+      if (!pend) { say('Already live (the scheduled push got there first).'); return setTimeout(() => itUpdatesTab(el), 1500); }
+      const diff = await gh(`/compare/${main.object.sha}...${pend.object.sha}`);
+      const pc = await gh('/git/commits/' + pend.object.sha), tree = await gh(`/git/trees/${pc.tree.sha}?recursive=1`);
+      const at = Object.fromEntries((tree.tree || []).map(t => [t.path, t]));
+      const changes = (diff.files || []).map(f => f.status === 'removed' ? { path: f.filename, mode: '100644', type: 'blob', sha: null } : { path: f.filename, mode: at[f.filename]?.mode || '100644', type: 'blob', sha: at[f.filename]?.sha });
+      if (changes.some(c => c.sha === undefined)) throw new Error("Couldn't read every page on the waiting update.");
+      if (changes.length) {
+        const mc = await gh('/git/commits/' + main.object.sha);
+        const nt = await gh('/git/trees', 'POST', { base_tree: mc.tree.sha, tree: changes });
+        const nc = await gh('/git/commits', 'POST', { message: pc.message.replace(/^Goes live by: .*$/m, '').trim() + '\n\nPushed live by hand from the IT page.', tree: nt.sha, parents: [main.object.sha] });
+        await gh('/git/refs/heads/main', 'PATCH', { sha: nc.sha });
+      }
+      await gh('/git/refs/heads/' + GH_BRANCH, 'DELETE');
+      say('Live! GitHub Pages takes a minute or two, then everyone gets the "new version" banner.');
+      setTimeout(() => { if (el.isConnected && el.dataset.tab === 'updates') itUpdatesTab(el); }, 4000);
+    } catch (e) { say("Didn't push: " + e.message, true); go.disabled = false; delete go.dataset.sure; go.textContent = 'Push it live now'; }
+  };
 }
 /* ---------- IT tools → Admin: the admin's computers, their students, settings for their calendar ---------- */
 async function itAdminTab(el, shown = '') {
@@ -5293,9 +5357,9 @@ function renderItAs() {
 function itShow() {
   const el = $('#it_body'); if (!el) return;
   if (!IT.health) { el.innerHTML = '<p class="muted">Checking...</p>'; return; }   // a tab clicked before the first check came back
-  if (IT.health?.old && !['maint'].includes(IT.tab)) { el.innerHTML = `<p style="color:var(--peach)">These tools need the team script v14 (it's v${esc(IT.health.version)}). Maintenance still works.</p>`; return; }
+  if (IT.health?.old && !['maint', 'updates'].includes(IT.tab)) { el.innerHTML = `<p style="color:var(--peach)">These tools need the team script v14 (it's v${esc(IT.health.version)}). Maintenance still works.</p>`; return; }
   el.dataset.tab = IT.tab;   // a tab still loading when you switch away won't draw over the new one
-  ({ status: itStatusTab, mentors: itMentorsTab, admin: itAdminTab, problems: itProblemsTab, check: itCheckTab, names: itNamesTab, compare: itCompareTab, accounts: itAccountsTab, security: itSecurityTab, maint: () => itMaintenance(IT.health) })[IT.tab]?.(el);
+  ({ updates: itUpdatesTab, status: itStatusTab, mentors: itMentorsTab, admin: itAdminTab, problems: itProblemsTab, check: itCheckTab, names: itNamesTab, compare: itCompareTab, accounts: itAccountsTab, security: itSecurityTab, maint: () => itMaintenance(IT.health) })[IT.tab]?.(el);
 }
 const itCard = (state, label, value, note = '') => `<div class="it-card ${state}"><div class="lbl">${label}</div><b>${value}</b>${note ? `<div class="muted sm">${note}</div>` : ''}</div>`;
 function itSecs(ms) { return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s'; }
