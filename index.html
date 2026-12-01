@@ -6478,7 +6478,7 @@ function renderBoard() {
   const d = S.cursor || new Date(), list = (BOARD || []).filter(it => boardMatch(it, d)), edit = boardCanEdit();
   if (!list.length && !edit) { el.innerHTML = ''; return; }
   const sec = (k, title) => { const xs = list.filter(i => i.kind === k); return xs.length ? `<div class="bb-sub">${title}</div>` + xs.map(i => `<div class="bb-item">${esc(i.text)}${(i.grades || []).length ? ` <span class="bb-g">${i.grades.map(g => g + 'th').join(', ')}</span>` : ''}</div>`).join('') : ''; };
-  el.innerHTML = `<div class="card bb"><h4 style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>Bulletin board · ${MONTHS[d.getMonth()]}</span>${edit ? '<button class="linkbtn sm" id="bbEdit">Edit</button>' : ''}</h4>${sec('remind', 'Remind students')}${sec('ask', 'Questions to ask')}${list.length ? '' : '<div class="muted sm">Nothing for this month yet. Click Edit to add reminders and questions.</div>'}</div>`;
+  el.innerHTML = `<div class="card bb"><h4 style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>Bulletin board · ${MONTHS[d.getMonth()]}</span>${edit ? '<button class="linkbtn sm" id="bbEdit">Edit</button>' : ''}</h4>${sec('remind', 'Remind students')}${sec('ask', 'Questions to ask')}${list.length ? '' : '<div class="muted sm">Nothing yet.</div>'}</div>`;
   $('#bbEdit') && ($('#bbEdit').onclick = openBoardEdit);
 }
 // on a student's card: what to bring up with this student (their grade, this month)
@@ -6492,7 +6492,7 @@ async function openBoardEdit() {
   await boardLoad(true);
   let rows = (BOARD || []).map(x => ({ ...x, grades: [...(x.grades || [])] }));
   const rowHTML = (it, i) => `<tr data-bi="${i}"><td><select data-bk>${[['remind', 'Remind'], ['ask', 'Ask']].map(([v, l]) => `<option value="${v}" ${it.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-    <td><input type="text" data-bt value="${esc(it.text)}" maxlength="400" placeholder="${it.kind === 'ask' ? 'e.g. How are your grades looking before finals?' : 'e.g. FAFSA is open: ask a parent to start it'}"></td>
+    <td><input type="text" data-bt value="${esc(it.text)}" maxlength="400" placeholder="${it.kind === 'ask' ? 'How are your grades?' : 'Finals are next week'}"></td>
     <td><select data-bw>${BOARD_WHEN.map(([v, l]) => `<option value="${v}" ${String(it.when || 'all') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
     <td><div class="gr">${BOARD_GRADES.map(g => `<label><input type="checkbox" data-bg="${g}" ${(it.grades || []).includes(g) ? 'checked' : ''}>${g}</label>`).join('')}</div></td>
     <td><button class="iconbtn sm" data-bx title="Remove">✕</button></td></tr>`;
