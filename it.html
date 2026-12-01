@@ -4828,6 +4828,11 @@ function syncInit() {
   addEventListener('visibilitychange', () => { if (!document.hidden) plannerWatch(); });
   setInterval(() => { if (!SY.annWatch && document.hidden && syncOn() && syncCfg().role !== 'boss') annRefresh().catch(() => {}); }, 60000);   // older team script: background tab still hears about admin updates
   addEventListener('focus', () => syncNow());
+  if (window.YES_ADMIN?.it) setTimeout(() => { if (!syncOn()) return;
+    itCall({ action: 'it-health' }).then(h => { if (!IT.health) { IT.health = h; IT.ms = 0; } }).catch(() => {});
+    itCall({ action: 'it-errors', current: YES_BUILD }).then(j => { IT_CACHE.errors = j; }).catch(() => {});
+    itCall({ action: 'it-reports' }).then(j => { IT_CACHE.reports = j; }).catch(() => {});
+  }, 8000);
   if (IS_ADMIN) setTimeout(() => { try { if (syncOn() && (typeof can !== 'function' || can('logins'))) loginData().catch(() => {}); } catch { /* not signed in yet */ } }, 6000);   // Logins ready before the first click
   addEventListener('yes-back', () => { syncNow(); watchLoop(); });   // was idle a while: get fresh right away
   addEventListener('online', () => syncNow());
@@ -5667,14 +5672,19 @@ function itMentorsTab(el) {
     <div class="muted sm" style="margin-top:6px">Orange = their calendar hasn't been open in a day.</div>`;
 }
 // IT → Problems: reports with the steps before the problem and a screenshot (script v31+)
-async function itReportsBox(box) {
-  let r; try { r = await itCall({ action: 'it-reports' }); } catch (e) { box.innerHTML = /Unknown|not.*action/i.test(e.message) ? '' : `<p class="muted sm">Couldn't load reports: ${esc(e.message)}</p>`; return; }
+async function itReportsBox(box, given) {
+  let r = given || IT_CACHE.reports;
+  if (!given) {
+    const fresh = itCall({ action: 'it-reports' }).then(j => { IT_CACHE.reports = j; return j; });
+    if (r) fresh.then(j => { if (box.isConnected && JSON.stringify(j.reports) !== JSON.stringify(r.reports)) itReportsBox(box, j); }).catch(() => {});
+    else try { r = await fresh; } catch (e) { box.innerHTML = /Unknown|not.*action/i.test(e.message) ? '' : `<p class="muted sm">Couldn't load reports: ${esc(e.message)}</p>`; return; }
+  }
   if (!box.isConnected) return;
   const reps = r.reports || [];
   box.innerHTML = `<div class="it-chk"><h4>Reports <span class="muted">(${reps.length})</span>${reps.length ? ' <button class="btn sm" id="rep_clr">Delete all</button>' : ''}</h4>
     
     ${reps.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th></th><th>Problem</th><th></th></tr></thead><tbody>${reps.map((x, i) => `<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(x.who)}</td><td><span class="chip">${esc(x.kind)}</span>${x.fixed ? ' <span class="chip" style="color:var(--green)">Fixed</span>' : ''}</td><td>${esc(x.note || x.message)}${x.shot ? ' <span class="muted">(pic)</span>' : ''}</td><td style="white-space:nowrap"><button class="btn sm" data-rep="${i}">Open</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted sm">None yet.</p>'}</div>`;
-  $('#rep_clr') && ($('#rep_clr').onclick = async () => { if (!confirm('Delete every report?')) return; await itCall({ action: 'it-report-del', id: 'all' }); itReportsBox(box); });
+  $('#rep_clr') && ($('#rep_clr').onclick = async () => { if (!confirm('Delete every report?')) return; await itCall({ action: 'it-report-del', id: 'all' }); delete IT_CACHE.reports; itReportsBox(box); });
   box.querySelectorAll('[data-rep]').forEach(b => { b.onclick = () => itReportOpen(box, reps[+b.dataset.rep]); });
 }
 async function itReportOpen(box, x) {
@@ -5693,12 +5703,12 @@ async function itReportOpen(box, x) {
   $('#rep_fixgo') && ($('#rep_fixgo').onclick = async () => {
     const b = $('#rep_fixgo'), note = $('#rep_fixnote').value.trim(); b.disabled = true; b.textContent = 'Sending...';
     try {
-      await itCall({ action: 'it-report-fix', id: x.id, note });
+      await itCall({ action: 'it-report-fix', id: x.id, note }); delete IT_CACHE.reports;
       x.fixed = 'just now'; x.fixNote = note; x.fixSeen = '';
       $('#rep_fix').innerHTML = `<span style="color:var(--green)"><b>Fixed</b> just now</span>${note ? ` · ${esc(note)}` : ''} <span class="muted sm">· ${esc(x.who)} will see it within a few minutes</span>`;
     } catch (e) { b.disabled = false; b.textContent = "It's fixed"; toast(/Unknown action|Only the admin/.test(e.message) ? 'The team script needs updating first (v32).' : "Couldn't save: " + e.message); }
   });
-  $('#rep_del').onclick = async () => { await itCall({ action: 'it-report-del', id: x.id }); toast('Report deleted.'); itShow(); };
+  $('#rep_del').onclick = async () => { await itCall({ action: 'it-report-del', id: x.id }); delete IT_CACHE.reports; toast('Report deleted.'); itShow(); };
   if (!x.shot) return;
   try {
     const j = await itCall({ action: 'it-report-shot', id: x.id }), sb = $('#rep_shot'); if (!sb) return;
@@ -5706,20 +5716,38 @@ async function itReportOpen(box, x) {
     $('#rep_big') && ($('#rep_big').onclick = () => { const w = window.open('', '_blank'); if (w) { w.document.write(`<title>Screen · ${esc(x.who)} · ${esc(x.when)}</title><body style="margin:0;background:#222"><img src="${j.shot}" style="max-width:100%;display:block;margin:auto">`); w.document.close(); } });
   } catch (e) { const sb = $('#rep_shot'); if (sb) sb.innerHTML = `<h4>Screen</h4><span style="color:var(--red)">${esc(e.message)}</span>`; }
 }
-async function itProblemsTab(el) {
-  el.innerHTML = '<p class="muted">Loading...</p>';
-  let r; try { r = await itCall({ action: 'it-errors', current: YES_BUILD }); } catch (e) { el.innerHTML = `<p style="color:var(--red)">${esc(e.message)}</p>`; return; }
+const IT_CACHE = {};
+// IT → Problems: email me new problems (script v34)
+async function itMailBox(box, given) {
+  let m = given;
+  if (!m) { try { m = await itCall({ action: 'it-mail-get' }); } catch (e) { box.remove(); return; } }   // older script: no email option
+  if (!box.isConnected) return;
+  box.innerHTML = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><label class="row" style="gap:6px"><input type="checkbox" id="ml_on" ${m.on ? 'checked' : ''}> <b>Email me new problems</b></label>
+    <input id="ml_to" value="${esc(m.to || '')}" placeholder="${esc(m.me || 'email')}" style="flex:1;min-width:200px" ${m.on ? '' : 'disabled'}><button class="btn sm" id="ml_save">Save</button></div>
+    ${m.on && !m.allowed ? `<div class="sm" style="color:var(--peach);margin-top:4px">Emails aren't allowed yet. In the Apps Script editor, pick <b>authorizeMail</b> next to Run, press <b>Run</b> and allow it.</div>` : `<div class="muted sm" style="margin-top:4px">${m.on ? 'Crashes and "Report a problem" come with the screenshot. Up to 40 a day.' : 'Off.'}</div>`}`;
+  $('#ml_on').onchange = () => { $('#ml_to').disabled = !$('#ml_on').checked; };
+  $('#ml_save').onclick = async () => { const b = $('#ml_save'); b.disabled = true; try { itMailBox(box, await itCall({ action: 'it-mail-set', on: $('#ml_on').checked, to: $('#ml_to').value.trim() })); toast('Saved.'); } catch (e) { b.disabled = false; toast(e.message); } };
+}   // last answers, so IT tabs open instantly and refresh behind the scenes
+async function itProblemsTab(el, given) {
+  let r = given || IT_CACHE.errors;
+  if (!given) {
+    const fresh = itCall({ action: 'it-errors', current: YES_BUILD }).then(j => { IT_CACHE.errors = j; return j; });
+    if (r) fresh.then(j => { if (el.isConnected && el.dataset.tab === 'problems' && JSON.stringify(j.errors) !== JSON.stringify(r.errors)) itProblemsTab(el, j); }).catch(() => {});
+    else { el.innerHTML = '<p class="muted">Loading...</p>'; try { r = await fresh; } catch (e) { el.innerHTML = `<p style="color:var(--red)">${esc(e.message)}</p>`; return; } }
+  }
   if (!el.isConnected || (el.dataset.tab && el.dataset.tab !== 'problems')) return;   // closed or moved to another tab while loading
   const errs = r.errors || [];
   el.innerHTML = `<div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><span class="muted sm" style="flex:1">Problems calendars reported (newest first). The same problem from the same person is logged at most every 10 minutes.
       Problems from older versions of the pages are cleared on their own once an update is out (if one still happens, it shows up again).</span>
       <button class="btn" id="it_errclr">Clear the list</button></div>
+    <div id="it_mail" class="it-chk" style="padding:8px 10px"><span class="muted sm">Email settings...</span></div>
     <div id="it_reps"><p class="muted sm">Loading reports...</p></div>
     ${r.cleared ? `<p style="color:var(--green);margin:0 0 8px">Cleared ${r.cleared} problem${r.cleared === 1 ? '' : 's'} from older versions: fixed by an update.</p>` : ''}
     ${errs.length ? `<table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th>Where</th><th>Problem</th><th>Device</th><th></th></tr></thead><tbody>${errs.map((x, i) => `<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(x.who)}</td><td>${esc(x.where)}</td><td>${esc(x.message)}</td><td class="muted sm">${esc(x.device)}</td><td><button class="btn sm" data-errfix="${i}" title="Remove this problem (every time it was logged)">Fixed</button></td></tr>`).join('')}</tbody></table>`
       : '<p style="color:var(--green)">No problems reported.</p>'}`;
   if ($('#it_reps')) itReportsBox($('#it_reps'));
-  $('#it_errclr').onclick = async () => { if (!confirm('Clear the problem list?')) return; await itCall({ action: 'it-errors-clear' }); itProblemsTab(el); };
+  if ($('#it_mail')) itMailBox($('#it_mail'));
+  $('#it_errclr').onclick = async () => { if (!confirm('Clear the problem list?')) return; await itCall({ action: 'it-errors-clear' }); delete IT_CACHE.errors; itProblemsTab(el); };
   $$('#it_body [data-errfix]').forEach(b => { b.onclick = async () => { b.disabled = true; try { const j = await itCall({ action: 'it-errors-fix', message: errs[+b.dataset.errfix].message }); toast(`Marked fixed${j.cleared > 1 ? ` (${j.cleared} reports)` : ''}.`); itProblemsTab(el); } catch (e) { b.disabled = false; toast(e.message); } }; });
 }
 // --- data checker: looks over everything on the team Sheet
