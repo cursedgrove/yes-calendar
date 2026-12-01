@@ -2240,9 +2240,20 @@ function dueText(d) {
 }
 const dueSpan = d => d ? `<span class="${d < startOfDay(new Date()) ? 'due-over' : d <= startOfDay(new Date()) ? 'due-today' : ''}">next: ${dueText(d)}</span>` : '';
 // "P3 DSLR Photography (106, Garcia) · P6 Guitar (700, Davila)"
+// the period in front of a class ("P3 - Guitar"), as the planner Sheet writes it: taken off where the period is shown on its own
+const PER_CLS_RX = /^\s*(p(er(iod)?)?\.?\s*)?\d{1,2}(st|nd|rd|th)?\s*[-–:.)]\s*/i;
+const unPer = c => String(c || '').replace(PER_CLS_RX, '');
+// class with its period, for lists that show the class alone: "P3 - AVID / P6 - Guitar"
+function perCls(s) {
+  const sp = v => String(v || '').split(/\s*[\/|]\s*/).map(x => x.trim()).filter(Boolean);
+  const per = sp(s.period).map(p => (p.match(/\d/) || [p])[0]), cls = sp(s.classes).map(unPer);
+  if (!cls.length) return '';
+  if (per.length === cls.length) return cls.map((c, i) => `P${per[i]} - ${c}`).join(' / ');
+  return per.length ? `P${per.join('/')} - ${cls.join(' / ')}` : cls.join(' / ');
+}
 function pullInfo(s) {
   const sp = v => String(v || '').split(/\s*[\/|]\s*/).map(x => x.trim()).filter(Boolean);
-  const per = sp(s.period), cls = sp(s.classes), rm = sp(s.room), tc = String(s.teacher || '').split(/\s*[\/|]\s*/).map(x => x.trim()).filter(Boolean);
+  const per = sp(s.period), cls = sp(s.classes).map(unPer), rm = sp(s.room), tc = String(s.teacher || '').split(/\s*[\/|]\s*/).map(x => x.trim()).filter(Boolean);
   if (!per.length && !cls.length) return '';
   if (per.length > 1 && per.length === cls.length) {
     return per.map((p, i) => `P${p} ${cls[i]}${rm[i] || tc[i] ? ` (${[rm[i], tc[i]].filter(Boolean).join(', ')})` : ''}`).join(' · ');
@@ -2564,7 +2575,7 @@ const absentToday = s => s.absentOn === ymd(new Date());
 function openDueCard(s, day) {
   if (!s) return;
   const sp = v => String(v || '').split(/\s*[\/|]\s*/).map(x => x.trim()).filter(Boolean);
-  const per = sp(s.period), cls = sp(s.classes), rm = sp(s.room), tc = sp(s.teacher);
+  const per = sp(s.period), cls = sp(s.classes).map(unPer), rm = sp(s.room), tc = sp(s.teacher);
   const lines = per.length ? per.map((p, i) => `${p}${/^\d$/.test(p) ? ({ 1: 'st', 2: 'nd', 3: 'rd' }[p] || 'th') : ''} period${cls[i] ? ' · ' + cls[i] : ''}${rm[i] ? ' · room ' + rm[i] : ''}${tc[i] ? ' · ' + tc[i] : ''}`) : (cls.length ? [cls.join(', ')] : []);
   const lr = lastCall(s.id, c => c.outcome === 'reached'), d = nextDue(s);
   const info = [
@@ -2706,7 +2717,7 @@ function openRoster(keepSel) {
   const sel = new Set((keepSel || []).filter(id => list.some(s => s.id === id)));
   const editable = s => !s.src;   // a mentor's own students; the admin's team copies change on the mentor's calendar
   const FIELDS = [['grade', 'Grade'], ['period', 'Period'], ['classes', 'Class'], ['room', 'Room'], ['teacher', 'Teacher'], ['school', 'School'], ['mentor', 'Mentor'], ['every', 'Call in every ___ days']];
-  const rowsHTML = () => `${list.map(s => { const lr = lastCall(s.id, c => c.outcome === 'reached'); return `<tr data-rs="${s.id}" class="${sel.has(s.id) ? 'rs-on' : ''}" style="${s.active === false ? 'opacity:.5' : ''}"><td class="rs-ck"><input type="checkbox" data-rsck ${sel.has(s.id) ? 'checked' : ''} aria-label="Select ${esc(s.name)}"></td><td>${s.flagged ? '<span class="flag">(!)</span> ' : ''}${esc(s.name)}${s.active === false ? ' <span class="muted sm">(inactive)</span>' : ''}</td><td>${esc(s.grade)}</td><td>${esc(s.idnum || '')}</td><td>${esc(s.period || '')}</td><td>${esc(s.classes || '')}</td><td>${esc(s.room || '')}</td><td>${esc(s.teacher || '')}</td><td>${esc(s.mentor)}</td><td>${lr ? relDay(lr.at) : '<span class="muted">never</span>'}</td><td>${nextDue(s) ? dueSpan(nextDue(s)).replace('next: ', '') : '<span class="muted">now</span>'}</td></tr>`; }).join('') || '<tr><td colspan="11" class="muted">No students yet</td></tr>'}`;
+  const rowsHTML = () => `${list.map(s => { const lr = lastCall(s.id, c => c.outcome === 'reached'); return `<tr data-rs="${s.id}" class="${sel.has(s.id) ? 'rs-on' : ''}" style="${s.active === false ? 'opacity:.5' : ''}"><td class="rs-ck"><input type="checkbox" data-rsck ${sel.has(s.id) ? 'checked' : ''} aria-label="Select ${esc(s.name)}"></td><td>${s.flagged ? '<span class="flag">(!)</span> ' : ''}${esc(s.name)}${s.active === false ? ' <span class="muted sm">(inactive)</span>' : ''}</td><td>${esc(s.grade)}</td><td>${esc(s.idnum || '')}</td><td>${esc(s.period || '')}</td><td>${esc(perCls(s))}</td><td>${esc(s.room || '')}</td><td>${esc(s.teacher || '')}</td><td>${esc(s.mentor)}</td><td>${lr ? relDay(lr.at) : '<span class="muted">never</span>'}</td><td>${nextDue(s) ? dueSpan(nextDue(s)).replace('next: ', '') : '<span class="muted">now</span>'}</td></tr>`; }).join('') || '<tr><td colspan="11" class="muted">No students yet</td></tr>'}`;
   openModal(`<div class="m-head"><h2>Roster (${list.length})</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body">
     <div class="row rs-bar" style="gap:8px;flex-wrap:wrap;align-items:center">
