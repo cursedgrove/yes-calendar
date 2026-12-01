@@ -2588,11 +2588,11 @@ function openDueCard(s, day) {
     try {
       const p = await syncCall({ action: 'planner-roster-remove', mentor: s.mentor, student: s.name, dry: true });
       if (p.error) throw new Error(p.error);
-      if (!confirm(`Take ${p.name} off ${p.mentor}'s roster?\n\nTheir row (row ${p.row} on "${p.tab}") is removed and the students under it move up. Their past pull-outs stay, and on ${p.mentor}'s calendar they're marked inactive.`)) return back();
+      if (!confirm(`Take ${p.name} off ${p.mentor}'s roster?\n\nTheir row (row ${p.row} on "${p.tab}") is removed and the students under it move up. They're also deleted from ${p.mentor}'s calendar, with their past pull-outs. This can't be undone.`)) return back();
       b.textContent = 'Removing...';
       const r = await syncCall({ action: 'planner-roster-remove', mentor: s.mentor, student: s.name });
       if (r.error) throw new Error(r.error);
-      closeModal(); toast(`Took ${r.name} off ${r.mentor}'s roster. It goes inactive on their calendar the next time it checks the planner.`, { duration: 9000 });
+      closeModal(); toast(`Took ${r.name} off ${r.mentor}'s roster. They're deleted from their calendar the next time it checks the planner.`, { duration: 9000 });
     } catch (err) { back(); toast(/Unknown action/.test(err.message) ? 'The team script needs updating first (v37).' : err.message, { duration: 9000 }); }
   });
   $('#modal [data-dyes]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'reached'); });
@@ -4605,18 +4605,21 @@ async function plannerLiveSync(c, force = false, dry = false) {
   let changed = false;
   const local = () => new Map(Mall().students.filter(s => !s.src).map(s => [plNorm(s.name), s]));
   const { now, newStu, onRoster } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
-  // taken off their roster in the planner Sheet since last time: inactive here (kept, so past pull-outs still count). Skipped if the read looks broken.
+  // taken off their roster in the planner Sheet since last time: deleted here, with their pull-outs. Skipped if the read looks broken or too many vanish at once.
   const rosterKey = stateKey + '.roster';
   let prevRoster = null; try { prevRoster = JSON.parse(store.get(rosterKey) || 'null'); } catch { prevRoster = null; }
   plan.offRoster = [];
   if (Array.isArray(prevRoster) && onRoster.length && onRoster.length >= prevRoster.length * 0.5) {
-    const nowSet = new Set(onRoster);
-    for (const k of prevRoster) {
-      if (nowSet.has(k)) continue;
-      const s = local().get(k); if (!s || s.active === false) continue;
+    const nowSet = new Set(onRoster), gone = prevRoster.filter(k => !nowSet.has(k)).map(k => local().get(k)).filter(Boolean);
+    if (gone.length <= Math.max(5, prevRoster.length * 0.25)) for (const s of gone) {
       plan.offRoster.push(s.name);
-      if (!dry) { try { await api('PUT', 'students/' + s.id, { ...s, active: false }); changed = true; } catch { /* next time */ } }
+      if (dry) continue;
+      try {
+        for (const call of Mall().calls.filter(x => x.student_id === s.id)) { try { await api('DELETE', 'calls/' + call.id); } catch { /* already gone */ } }
+        await api('DELETE', 'students/' + s.id); changed = true;
+      } catch { /* next time */ }
     }
+    else console.warn('planner roster: ' + gone.length + ' students vanished at once, not deleting', gone.map(s => s.name));
   }
   if (!dry && onRoster.length) store.set(rosterKey, JSON.stringify(onRoster));
   const yr = (store.get('yes.reset.' + LS_KEY) || '').slice(0, 10);   // after a new-school-year reset, last year's planner marks stay out
@@ -5308,7 +5311,7 @@ async function openSheetAdd() {
       box.innerHTML = list.length ? list.map(s => `<div class="row" style="justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid var(--s0)"><span style="color:var(--text)">${esc(s.name)}${s.grade ? ` <span class="muted">· ${esc(s.grade)}th</span>` : ''}</span><button class="linkbtn sm" style="color:var(--red)" data-sarm="${esc(s.name)}">Remove</button></div>`).join('') : 'Nobody yet.';
       $$('#sa_list [data-sarm]').forEach(b => { b.onclick = async () => {
         const nm = b.dataset.sarm;
-        if (!confirm(`Take ${nm} off ${t.name}'s roster in the planner Sheet?\n\nThe students under them move up. Their past pull-outs stay, and on ${t.name}'s calendar they're marked inactive.`)) return;
+        if (!confirm(`Take ${nm} off ${t.name}'s roster in the planner Sheet?\n\nThe students under them move up. They're also deleted from ${t.name}'s calendar, with their past pull-outs. This can't be undone.`)) return;
         b.disabled = true; b.textContent = 'Removing...';
         try { const r = await syncCall({ action: 'planner-roster-remove', mentor: t.name, student: nm }); if (r.error) throw new Error(r.error); toast(`Took ${r.name} off ${r.mentor}'s roster.`); loadList(); }
         catch (e) { b.disabled = false; b.textContent = 'Remove'; toast(/Unknown action/.test(e.message) ? 'The team script needs updating first (v37).' : e.message, { duration: 9000 }); }
