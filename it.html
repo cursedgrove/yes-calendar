@@ -2323,7 +2323,7 @@ function renderMentor() {
       ${IS_ADMIN && schoolSites().length > 1 ? `<select id="mschool" title="Which school"><option value="">${schoolSites().length > 2 ? 'All schools' : 'Both schools'}</option>${schoolSites().map(x => `<option value="${esc(x)}" ${S.mschool === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
       ${IS_ADMIN ? `<select id="mmentor"><option value="">All mentors</option>${can('own') ? `<option value="__me__" ${ownView() ? 'selected' : ''}>${meLabel()}</option>` : ''}${mentors.filter(m => !sameName(m, adminName())).map(m => `<option value="${esc(m)}" ${S.mmentor === m ? 'selected' : ''}>${esc(mentorLabel(m))}</option>`).join('')}</select>` : ''}
       <span class="spacer"></span>
-      ${TEAMV() ? (can('send') ? '<button class="btn primary" data-mact="send">Send to team</button>' : '') + (can('logins') ? '<button class="btn" data-mact="logins">Logins</button>' : '') + `<button class="btn" data-mact="roster">Roster (${M().students.length})</button>` + (can('logins') || window.YES_ADMIN?.it ? '<button class="btn" data-mact="sheetadd">Add student</button>' : '') + '<button class="btn" data-mact="report">Print report</button>' + (window.YES_ADMIN?.it && !itAsAdmin() ? '<button class="btn" data-mact="ittools">IT tools</button>' : '')
+      ${TEAMV() ? (can('send') ? '<button class="btn primary" data-mact="send">Send to team</button>' : '') + (can('logins') ? '<button class="btn" data-mact="logins">Logins</button>' : '') + `<button class="btn" data-mact="roster">Roster (${M().students.length})</button>` + (can('logins') || window.YES_ADMIN?.it ? '<button class="btn" data-mact="sheetadd">Add / remove students</button>' : '') + '<button class="btn" data-mact="report">Print report</button>' + (window.YES_ADMIN?.it && !itAsAdmin() ? '<button class="btn" data-mact="ittools">IT tools</button>' : '')
         + `<details class="more-menu"><summary class="btn">More ▾</summary><div class="more-pop">`
         + '<button class="btn" data-mact="coverage">Coverage</button>' + (isDirector() ? '<button class="btn" data-mact="overview">Overview</button>' : '') + (can('sessions') && window.YES_ADMIN?.it ? '<button class="btn" data-mact="attendance">Attendance</button>' : '')
         + '<button class="btn" data-mact="goals">Goals</button><button class="btn" data-mact="csv">Export week</button></div></details>'
@@ -2588,11 +2588,11 @@ function openDueCard(s, day) {
     try {
       const p = await syncCall({ action: 'planner-roster-remove', mentor: s.mentor, student: s.name, dry: true });
       if (p.error) throw new Error(p.error);
-      if (!confirm(`Take ${p.name} off ${p.mentor}'s roster?\n\nTheir row (row ${p.row} on "${p.tab}") is removed and the students under it move up. Their past pull-outs stay, and on ${p.mentor}'s calendar they're marked inactive.`)) return back();
+      if (!confirm(`Take ${p.name} off ${p.mentor}'s roster?\n\nTheir row (row ${p.row} on "${p.tab}") is removed and the students under it move up. They're also deleted from ${p.mentor}'s calendar, with their past pull-outs. This can't be undone.`)) return back();
       b.textContent = 'Removing...';
       const r = await syncCall({ action: 'planner-roster-remove', mentor: s.mentor, student: s.name });
       if (r.error) throw new Error(r.error);
-      closeModal(); toast(`Took ${r.name} off ${r.mentor}'s roster. It goes inactive on their calendar the next time it checks the planner.`, { duration: 9000 });
+      closeModal(); toast(`Took ${r.name} off ${r.mentor}'s roster. They're deleted from their calendar the next time it checks the planner.`, { duration: 9000 });
     } catch (err) { back(); toast(/Unknown action/.test(err.message) ? 'The team script needs updating first (v37).' : err.message, { duration: 9000 }); }
   });
   $('#modal [data-dyes]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'reached'); });
@@ -4605,18 +4605,21 @@ async function plannerLiveSync(c, force = false, dry = false) {
   let changed = false;
   const local = () => new Map(Mall().students.filter(s => !s.src).map(s => [plNorm(s.name), s]));
   const { now, newStu, onRoster } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
-  // taken off their roster in the planner Sheet since last time: inactive here (kept, so past pull-outs still count). Skipped if the read looks broken.
+  // taken off their roster in the planner Sheet since last time: deleted here, with their pull-outs. Skipped if the read looks broken or too many vanish at once.
   const rosterKey = stateKey + '.roster';
   let prevRoster = null; try { prevRoster = JSON.parse(store.get(rosterKey) || 'null'); } catch { prevRoster = null; }
   plan.offRoster = [];
   if (Array.isArray(prevRoster) && onRoster.length && onRoster.length >= prevRoster.length * 0.5) {
-    const nowSet = new Set(onRoster);
-    for (const k of prevRoster) {
-      if (nowSet.has(k)) continue;
-      const s = local().get(k); if (!s || s.active === false) continue;
+    const nowSet = new Set(onRoster), gone = prevRoster.filter(k => !nowSet.has(k)).map(k => local().get(k)).filter(Boolean);
+    if (gone.length <= Math.max(5, prevRoster.length * 0.25)) for (const s of gone) {
       plan.offRoster.push(s.name);
-      if (!dry) { try { await api('PUT', 'students/' + s.id, { ...s, active: false }); changed = true; } catch { /* next time */ } }
+      if (dry) continue;
+      try {
+        for (const call of Mall().calls.filter(x => x.student_id === s.id)) { try { await api('DELETE', 'calls/' + call.id); } catch { /* already gone */ } }
+        await api('DELETE', 'students/' + s.id); changed = true;
+      } catch { /* next time */ }
     }
+    else console.warn('planner roster: ' + gone.length + ' students vanished at once, not deleting', gone.map(s => s.name));
   }
   if (!dry && onRoster.length) store.set(rosterKey, JSON.stringify(onRoster));
   const yr = (store.get('yes.reset.' + LS_KEY) || '').slice(0, 10);   // after a new-school-year reset, last year's planner marks stay out
@@ -5267,12 +5270,14 @@ async function openSheetAdd() {
   if (!tabs.length) return toast('No mentor tabs found in the planner Sheet.');
   const pick = (S.mmentor && tabs.find(t => t.name.toLowerCase() === String(S.mmentor).toLowerCase())) || null;
   const F = [['first', 'First name'], ['last', 'Last name'], ['grade', 'Grade'], ['id', 'Student ID'], ['period', 'Period'], ['subject', 'Subject'], ['room', 'Room'], ['teacher', 'Teacher'], ['notes', 'Notes']];
-  openModal(`<div class="m-head"><h2>Add a student</h2><button class="iconbtn" data-x>✕</button></div>
+  openModal(`<div class="m-head"><h2>Roster in the planner Sheet</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body">
     <label class="field"><span>Mentor</span><select id="sa_tab">${tabs.map(t => `<option value="${esc(t.tab)}" ${pick && pick.tab === t.tab ? 'selected' : ''}>${esc(t.name)} (${esc(t.site)})</option>`).join('')}</select></label>
     <div class="row" style="gap:8px;flex-wrap:wrap">${F.map(([k, l]) => `<label class="field" style="flex:${k === 'notes' ? '1 1 100%' : k === 'first' || k === 'last' || k === 'teacher' ? '1 1 45%' : '1 1 20%'}"><span>${l}${k === 'first' || k === 'last' ? '' : ' <span class="muted">(optional)</span>'}</span><input id="sa_${k}" autocomplete="off"></label>`).join('')}</div>
     <div class="muted sm">Goes on the bottom of their roster in the planner Sheet, then shows up on their calendar.</div>
     <div id="sa_msg" class="sm"></div>
+    <h4 style="margin:10px 0 4px">On their roster now</h4>
+    <div id="sa_list" class="sm muted">Loading...</div>
   </div>
   <div class="m-foot"><button class="btn" data-x>Close</button><button class="btn" id="sa_more">Add + another</button><button class="btn primary" id="sa_go">Add</button></div>`);
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
@@ -5286,13 +5291,34 @@ async function openSheetAdd() {
       if (r.error) throw new Error(r.error);
       const who = s.first + ' ' + s.last;
       if (r.skipped && r.skipped.length) { $('#sa_msg').innerHTML = `<span style="color:var(--red)">${esc(who)} is already on ${esc(r.mentor)}'s roster.</span>`; return; }
-      toast(`Added ${who} to ${r.mentor}'s roster (row ${r.row} of "${r.tab}").`, { duration: 8000 });
+      toast(`Added ${who} to ${r.mentor}'s roster (row ${r.row} of "${r.tab}").`, { duration: 8000 }); loadList();
       if (!more) return closeModal();
       F.forEach(([k]) => { if (k !== 'teacher' && k !== 'period' && k !== 'subject' && k !== 'room') $('#sa_' + k).value = ''; });
       $('#sa_msg').textContent = `Added ${who}. Next one:`; $('#sa_first').focus();
     } catch (e) { $('#sa_msg').innerHTML = `<span style="color:var(--red)">${esc(/Unknown action/.test(e.message) ? 'The team script needs updating first (v36).' : e.message)}</span>`; }
     finally { btns.forEach(b => { if (b) b.disabled = false; }); }
   };
+  // what's on the picked mentor's roster in the Sheet right now, with a remove button on each
+  const loadList = async () => {
+    const box = $('#sa_list'); if (!box) return;
+    const t = tabs.find(x => x.tab === $('#sa_tab').value); if (!t) return;
+    box.textContent = 'Loading...';
+    try {
+      const j = await syncCall({ action: 'planner-live', name: t.name });
+      const mine = (j.tabs || []).filter(x => x.name.toLowerCase() === t.name.toLowerCase() && (!x.site || !t.site || x.site === t.site));
+      const list = mine.length ? liveCheckins(mine, []).newStu : [];
+      if ($('#sa_tab').value !== t.tab) return;   // they picked someone else while this loaded
+      box.innerHTML = list.length ? list.map(s => `<div class="row" style="justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid var(--s0)"><span style="color:var(--text)">${esc(s.name)}${s.grade ? ` <span class="muted">· ${esc(s.grade)}th</span>` : ''}</span><button class="linkbtn sm" style="color:var(--red)" data-sarm="${esc(s.name)}">Remove</button></div>`).join('') : 'Nobody yet.';
+      $$('#sa_list [data-sarm]').forEach(b => { b.onclick = async () => {
+        const nm = b.dataset.sarm;
+        if (!confirm(`Take ${nm} off ${t.name}'s roster in the planner Sheet?\n\nThe students under them move up. They're also deleted from ${t.name}'s calendar, with their past pull-outs. This can't be undone.`)) return;
+        b.disabled = true; b.textContent = 'Removing...';
+        try { const r = await syncCall({ action: 'planner-roster-remove', mentor: t.name, student: nm }); if (r.error) throw new Error(r.error); toast(`Took ${r.name} off ${r.mentor}'s roster.`); loadList(); }
+        catch (e) { b.disabled = false; b.textContent = 'Remove'; toast(/Unknown action/.test(e.message) ? 'The team script needs updating first (v37).' : e.message, { duration: 9000 }); }
+      }; });
+    } catch (e) { box.textContent = "Couldn't read their roster: " + e.message; }
+  };
+  $('#sa_tab').onchange = loadList; loadList();
   $('#sa_go').onclick = () => go(false); $('#sa_more').onclick = () => go(true);
   $('#sa_first').closest('.m-body').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); go(false); } };
 }
