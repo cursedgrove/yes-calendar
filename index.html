@@ -4229,11 +4229,24 @@ const syncOn = () => { const c = syncCfg(); return !!(c.url && c.on !== false &&
    so a dozen calendars left open all day and night stay well inside Google's daily limits for the team script. */
 let HIDDEN_SINCE = document.hidden ? Date.now() : 0;
 document.addEventListener('visibilitychange', () => { HIDDEN_SINCE = document.hidden ? Date.now() : 0; });
+// nobody touching the page for a while (a computer left on) counts like a hidden tab
+let LAST_INPUT = Date.now();
+const IDLE_AFTER = 15 * 60000, MIN = 60000;
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => {
+  const was = Date.now() - LAST_INPUT; LAST_INPUT = Date.now();
+  if (was > IDLE_AFTER && !document.hidden) window.dispatchEvent(new Event('yes-back'));   // back at the computer: catch up right away
+}, { capture: true, passive: true }));
+function awayFor() {   // ms since the person last looked at / used this calendar (0 = they're here)
+  if (document.hidden) return Date.now() - HIDDEN_SINCE;
+  const idle = Date.now() - LAST_INPUT; return idle > IDLE_AFTER ? idle : 0;
+}
 function bgPace(base) {   // how many ms between runs right now, for a job that normally runs every `base` ms
-  if (!document.hidden) return base;
+  const away = awayFor(); if (!away) return base;
   const d = new Date(), h = d.getHours(), off = d.getDay() === 0 || d.getDay() === 6 || h < 6 || h >= 20;
-  if (off) return Math.max(base, 120000);                       // nights and weekends: every 2 minutes
-  return Date.now() - HIDDEN_SINCE > 15 * 60000 ? Math.max(base, base * 3) : base;   // hidden 15+ minutes: a third as often
+  if (off) return Math.max(base, 15 * MIN);                   // nights and weekends: every 15 minutes
+  if (away > 30 * MIN) return Math.max(base, 10 * MIN);       // away 30+ minutes: every 10 minutes
+  if (away > 5 * MIN) return Math.max(base * 6, 2 * MIN);     // away 5+ minutes: every 2 minutes or slower
+  return base;
 }
 function bgPaced(base, fn) { let last = 0; return () => { const now = Date.now(); if (now - last < bgPace(base) - 500) return; last = now; return fn(); }; }
 /* A timer that keeps its pace in a background tab. Browsers slow normal timers down a lot in hidden tabs
@@ -4797,6 +4810,7 @@ function syncInit() {
   addEventListener('visibilitychange', () => { if (!document.hidden) plannerWatch(); });
   setInterval(() => { if (!SY.annWatch && document.hidden && syncOn() && syncCfg().role !== 'boss') annRefresh().catch(() => {}); }, 60000);   // older team script: background tab still hears about admin updates
   addEventListener('focus', () => syncNow());
+  addEventListener('yes-back', () => { syncNow(); watchLoop(); });   // was idle a while: get fresh right away
   addEventListener('online', () => syncNow());
   addEventListener('beforeunload', () => {
     const c = syncCfg();
