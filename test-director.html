@@ -5386,7 +5386,8 @@ async function openLogins(made, cached) {
   <div class="m-body">
     ${made ? `<div class="pc-card"><div class="muted sm">${made.reset ? 'New passcode' : 'Passcode'} for <b>${esc(made.name)}</b></div><div class="pc-code" id="pc_code">${esc(made.passcode)}</div>
       <div class="row" style="justify-content:center;gap:8px"><button class="btn" id="pc_copy">Copy</button></div>
-      ${made.imported ? `<div class="sm" style="margin:4px 0">${esc(importMsg(made.name, made.imported.site, made.imported))}</div>` : ''}<div class="muted sm">Give this to ${esc(made.name)} for their first sign-in. They'll make their own password after.${made.reset ? ` Their old password no longer works.` : ''}</div></div>` : ''}
+      ${made.imported ? `<div class="sm" style="margin:4px 0">${esc(importMsg(made.name, made.imported.site, made.imported))}</div>` : ''}
+      ${made.imported && !made.imported.found && !made.imported.error && made.imported.site && (tabs[made.imported.site] || []).length ? `<div class="row" style="gap:6px;margin:4px 0 8px;justify-content:center;flex-wrap:wrap"><span class="sm">Copy</span><select id="pt_from">${(tabs[made.imported.site] || []).map(n => `<option value="${esc(n + ' - ' + made.imported.site)}">${esc(n)}'s tab</option>`).join('')}</select><button class="btn sm primary" id="pt_make">Make their planner tab</button></div>` : ''}<div class="muted sm">Give this to ${esc(made.name)} for their first sign-in. They'll make their own password after.${made.reset ? ` Their old password no longer works.` : ''}</div></div>` : ''}
     <h4 style="margin:0">Schools</h4>
     <div class="muted sm">Click a school to see its mentors.</div>
     <div class="lg-list">${sites.map(schoolBlock).join('')}</div>
@@ -5400,6 +5401,20 @@ async function openLogins(made, cached) {
   </div>
   <div class="m-foot"><button class="btn" data-x>Done</button></div>`, 'lg');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
+  $('#pt_make') && ($('#pt_make').onclick = async () => {
+    const b = $('#pt_make'), from = $('#pt_from').value, site = made.imported.site; b.disabled = true; b.textContent = 'Checking...';
+    try {
+      const p = await syncCall({ action: 'planner-tab-make', name: made.name, site, from, dry: true });
+      if (p.error) throw new Error(p.error);
+      if (!p.found) throw new Error(`Couldn't find the roster or calendar on "${p.from}".`);
+      if (!confirm(`Make "${p.tab}" by copying "${p.from}"?\n\nIn the copy, its ${p.rosterRows} roster student${p.rosterRows === 1 ? '' : 's'} and ${p.marks} name${p.marks === 1 ? '' : 's'} on the calendar are cleared. Dates, headers and school days stay.`)) { b.disabled = false; b.textContent = 'Make their planner tab'; return; }
+      b.textContent = 'Making it...';
+      const r = await syncCall({ action: 'planner-tab-make', name: made.name, site, from });
+      if (r.error) throw new Error(r.error);
+      toast(`Made "${r.tab}" in the planner Sheet.`);
+      LOGIN_CACHE = null; openLogins({ ...made, imported: await importMentorTab(made.name, site) });
+    } catch (e) { b.disabled = false; b.textContent = 'Make their planner tab'; toast(/Unknown action|Only the admin/.test(e.message) ? 'The team script needs updating first (v35).' : e.message); }
+  });
   $('#pc_copy') && ($('#pc_copy').onclick = async () => { try { await navigator.clipboard.writeText(made.passcode); toast('Copied'); } catch { const r = document.createRange(); r.selectNodeContents($('#pc_code')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Selected. Press Ctrl+C to copy.'); } });
   const say = (t, bad) => { $('#un_msg').innerHTML = bad ? `<span style="color:var(--red)">${esc(t)}</span>` : esc(t); };
   const run = async (body, after) => { try { const r = await syncCall(body); if (r && r.error) throw new Error(r.error); await after(r); } catch (e) { say(e.message, true); } };
