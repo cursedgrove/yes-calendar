@@ -4828,6 +4828,7 @@ function syncInit() {
   addEventListener('visibilitychange', () => { if (!document.hidden) plannerWatch(); });
   setInterval(() => { if (!SY.annWatch && document.hidden && syncOn() && syncCfg().role !== 'boss') annRefresh().catch(() => {}); }, 60000);   // older team script: background tab still hears about admin updates
   addEventListener('focus', () => syncNow());
+  if (IS_ADMIN) setTimeout(() => { try { if (syncOn() && (typeof can !== 'function' || can('logins'))) loginData().catch(() => {}); } catch { /* not signed in yet */ } }, 6000);   // Logins ready before the first click
   addEventListener('yes-back', () => { syncNow(); watchLoop(); });   // was idle a while: get fresh right away
   addEventListener('online', () => syncNow());
   addEventListener('beforeunload', () => {
@@ -5333,13 +5334,26 @@ const LOGIN_OPEN = new Set();
 // the school picked when a passcode was made (for mentors whose planner tab doesn't exist yet)
 const loginSiteMap = () => { try { return JSON.parse(store.get('yes.loginSite.' + LS_KEY) || '{}') || {}; } catch { return {}; } };
 const loginSiteSet = (n, site) => { const m = loginSiteMap(); if (site) m[String(n).trim().toLowerCase()] = site; else delete m[String(n).trim().toLowerCase()]; store.set('yes.loginSite.' + LS_KEY, JSON.stringify(m)); };
-async function openLogins(made) {
+/* Logins opens right away from the last list it got, then quietly checks for changes and redraws if anything is new.
+   The list is also fetched a few seconds after the page opens, so even the first click is instant. */
+let LOGIN_CACHE = null;
+async function loginData() {
+  const [u, l] = await Promise.all([syncCall({ action: 'user-list' }), syncCall({ action: 'school-list' }).catch(() => null)]);
+  LOGIN_CACHE = { u, l }; return LOGIN_CACHE;
+}
+async function refreshLogins() {
+  const old = JSON.stringify(LOGIN_CACHE);
+  try { await loginData(); } catch { return; }
+  const open = !$('#modalWrap').hidden && ($('#modal h2') || {}).textContent === 'Logins';
+  const busy = [...document.querySelectorAll('#modal input')].some(i => i.value || i === document.activeElement);
+  if (open && !busy && JSON.stringify(LOGIN_CACHE) !== old) openLogins(null, LOGIN_CACHE);
+}
+async function openLogins(made, cached) {
   if (!syncOn()) return toast('Sign in with the admin code first.');
-  let users = [], sch = null;
-  try {
-    const [u, l] = await Promise.all([syncCall({ action: 'user-list' }), syncCall({ action: 'school-list' }).catch(() => null)]);
-    users = u.users || []; sch = l && l.ok ? l : null;
-  } catch (e) { return toast(e.message); }
+  let users = [], sch = null, data = cached;
+  if (!data && !made && LOGIN_CACHE) { data = LOGIN_CACHE; setTimeout(refreshLogins, 0); }
+  if (!data) { try { data = await loginData(); } catch (e) { return toast(e.message); } }
+  users = data.u.users || []; sch = data.l && data.l.ok ? data.l : null;
   if (sch && typeof SY !== 'undefined') SY.schoolNames = sch.schools || SY.schoolNames;
   const schools = sch ? sch.schools : Object.fromEntries(loginSchools().map(x => [x, x])), tabs = sch ? (sch.mentors || {}) : {};
   const lc = x => String(x || '').trim().toLowerCase(), userOf = n => users.find(u => lc(u.name) === lc(n));
@@ -5401,7 +5415,7 @@ async function openLogins(made) {
       if (!remove) LOGIN_OPEN.add(key); else LOGIN_OPEN.delete(key);
       toast(remove ? `${site} removed` : `${key} added${n.length ? `: found ${n.join(', ')}` : ' (no mentor tabs for it yet)'}`, { duration: 8000 });
       if (typeof syncNow === 'function') syncNow(true);
-      openLogins();
+      LOGIN_CACHE = null; openLogins();
     } catch (e) { say(/Unknown action/.test(e.message) ? 'Adding schools needs the newest team script.' : e.message, true); }
   };
   $('#modal .m-body').onclick = async e => {
@@ -5411,8 +5425,8 @@ async function openLogins(made) {
     if (a === 'make') return makeFor(n, site);
     if (a === 'makenew') return makeFor(b.closest('.lg-sch').querySelector('.lg-new').value, b.closest('.lg-sch').dataset.site);
     if (a === 'reset') { if (confirm(`Reset ${n}'s passcode? Their old one stops working and they'll be signed out until they enter the new one.`)) run({ action: 'user-new', name: n }, r => openLogins({ ...r, reset: true })); return; }
-    if (a === 'out') return run({ action: 'user-signout', name: n }, () => { toast(`${n} is signed out everywhere. Their passcode still works.`); openLogins(); });
-    if (a === 'del') { if (confirm(`Remove ${n}'s login? They won't be able to sign in until you make a new passcode. Their data stays saved.`)) run({ action: 'user-del', name: n }, () => openLogins()); return; }
+    if (a === 'out') return run({ action: 'user-signout', name: n }, () => { toast(`${n} is signed out everywhere. Their passcode still works.`); LOGIN_CACHE = null; openLogins(); });
+    if (a === 'del') { if (confirm(`Remove ${n}'s login? They won't be able to sign in until you make a new passcode. Their data stays saved.`)) run({ action: 'user-del', name: n }, () => { LOGIN_CACHE = null; openLogins(); }); return; }
     if (a === 'imp') { b.disabled = true; b.textContent = 'Importing...'; const res = await importMentorTab(n, site); b.disabled = false; b.textContent = 'Import from planner'; return toast(importMsg(n, site, res), { duration: 10000 }); }
     if (a === 'schadd') return saveSchool(b.closest('[data-found]').dataset.found, '');
     if (a === 'schdel') { const st = b.closest('.lg-sch').dataset.site; if (confirm(`Stop using ${st}? Its mentors' data stays on the team Sheet, and you can add it back any time.`)) saveSchool(st, '', true); }
