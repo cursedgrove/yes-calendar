@@ -5445,7 +5445,7 @@ async function itUpdatesTab(el) {
     </div>
     <div class="row" style="margin-top:6px"><button class="btn" id="up_again">Check again</button></div>`;
   $('#up_again').onclick = () => itUpdatesTab(el);
-  $('#up_save') && ($('#up_save').onclick = () => { const v = $('#up_tok').value.trim(); if (!v) return $('#up_tok').focus(); store.set(GH_TOK, v); itUpdatesTab(el); });
+  $('#up_save') && ($('#up_save').onclick = () => { const v = $('#up_tok').value.trim(); if (!v) return $('#up_tok').focus(); if (!/^(github_pat_|ghp_)\S+$/.test(v)) { $('#up_tok').value = ''; $('#up_tok').placeholder = "That's not a token. It starts with github_pat_"; return $('#up_tok').focus(); } store.set(GH_TOK, v); itUpdatesTab(el); });
   $('#up_forget') && ($('#up_forget').onclick = () => { try { localStorage.removeItem(GH_TOK); } catch { /* blocked */ } itUpdatesTab(el); });
   const go = $('#up_go'); if (!go) return;
   go.onclick = async () => {
