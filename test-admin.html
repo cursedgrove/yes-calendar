@@ -111,6 +111,12 @@ textarea{resize:vertical;min-height:70px;width:100%}
 .upnext .bar{width:4px;align-self:stretch;border-radius:3px;background:var(--c)}
 .upnext .when{font-size:12px;color:var(--sub)}
 .upnext .in{margin-left:auto;font-weight:700;color:var(--accent);font-size:13px;white-space:nowrap}
+.bb-sub{font-size:11px;font-weight:bold;color:var(--sub);margin:6px 0 2px}
+.bb-item{font-size:12.5px;line-height:1.35;padding:2px 0 2px 10px;position:relative}
+.bb-item::before{content:'';position:absolute;left:0;top:8px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.bb-g{font-size:10.5px;color:var(--sub);white-space:nowrap}
+.bb-ed td{padding:3px 4px;vertical-align:top}.bb-ed input[type=text]{width:100%}.bb-ed select{max-width:120px}
+.bb-ed .gr{display:flex;gap:4px;flex-wrap:wrap;font-size:11.5px}.bb-ed .gr label{display:flex;gap:2px;align-items:center}
 .cd-row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;cursor:pointer}
 .cd-row b{color:var(--c);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sb-sec{display:flex;flex-direction:column;gap:4px}
@@ -966,6 +972,7 @@ html,body{max-width:100%;overflow-x:hidden}
     <div id="mentorCard"></div>
     <div id="upnext"></div>
     <div id="countdowns"></div>
+    <div id="board"></div>
     <section class="sb-sec">
       <div class="sb-head"><span>Calendars</span><button class="iconbtn sm" id="addCalBtn" title="Add calendar">＋</button></div>
       <div id="calList"></div>
@@ -2588,7 +2595,7 @@ function openDueCard(s, day) {
   ].filter(Boolean);
   const an = adminNote(s);
   openModal(`<div class="m-head"><h2>${esc(s.name)}</h2><button class="iconbtn" data-x>✕</button></div>
-  <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}
+  <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}${boardForStudent(s)}
   ${IS_ADMIN ? `<label class="field" style="margin-top:8px"><span>Note for ${esc(s.mentor || 'their mentor')} (shows on this student for them)</span><textarea id="an_note" rows="3" maxlength="1000" placeholder="e.g. Talk to him about attendance">${esc(an ? an.note : '')}</textarea></label>
   <div class="row" style="gap:6px">${an ? '<button class="btn" data-nrm>Remove note</button>' : ''}<button class="btn primary" data-nsave>${an ? 'Update note' : 'Pin note'}</button><span class="muted sm" id="an_msg">${an ? 'Pinned ' + esc(syncWhen(an.updated)) : ''}</span></div>` : ''}</div>
   <div class="m-foot">${IS_ADMIN ? ((can('logins') || window.YES_ADMIN?.it) && s.mentor ? '<button class="btn left" data-drm style="color:var(--red)">Delete student</button>' : '') + '<button class="btn primary" data-x>Close</button>' : `<button class="btn left" data-dabs title="Absent from school today: move to the next school day">Absent today</button><button class="btn" data-dno>Didn't come in</button><button class="btn primary" data-dyes>Came in</button>`}</div>`, 'sm');
@@ -6402,7 +6409,7 @@ function goDate(d, view) { S.cursor = startOfDay(d); if (view) S.view = view; cl
 
 /* ======================================================================== sidebar */
 function renderSidebar() {
-  renderMini(); renderUpNext(); renderMentorCard(); renderCountdowns(); renderCalList(); renderTasks();
+  renderMini(); renderUpNext(); renderMentorCard(); renderCountdowns(); renderBoard(); renderCalList(); renderTasks();
   $('#holToggle').checked = !!S.settings.holidays;
   $('#userName').textContent = S.user?.username || '';
   const rl = $('#repLink'); if (rl && !rl.dataset.on) { rl.dataset.on = 1; rl.onclick = e => { e.preventDefault(); openReportProblem(); }; }
@@ -6461,6 +6468,80 @@ function renderUpNext() {
   $('#upnext').style.display = h ? 'flex' : 'none';
   $('#upnext').style.flexDirection = 'column'; $('#upnext').style.gap = '8px';
 }
+/* ---------- bulletin board: reminders and questions to ask, by month / semester / grade. Admin and IT edit it; everyone sees it ---------- */
+const BOARD_KEY = 'yes.board.' + LS_KEY;
+let BOARD = null, BOARD_AT = 0;
+try { BOARD = JSON.parse(store.get(BOARD_KEY) || 'null'); } catch { BOARD = null; }
+const BOARD_WHEN = [['all', 'All year'], ['fall', 'Fall semester (Aug–Dec)'], ['spring', 'Spring semester (Jan–Jun)'], ...[8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7].map(m => [String(m), MONTHS[m - 1]])];
+const BOARD_GRADES = ['9', '10', '11', '12'];
+function boardMatch(it, d, grade) {
+  const m = d.getMonth() + 1, w = String(it.when || 'all');
+  const okWhen = w === 'all' || (w === 'fall' && m >= 8) || (w === 'spring' && m <= 6) || +w === m;
+  const okGrade = !grade || !(it.grades || []).length || it.grades.includes(String(grade).replace(/\D/g, ''));
+  return okWhen && okGrade;
+}
+const boardCanEdit = () => IS_ADMIN && (can('logins') || !!window.YES_ADMIN?.it);
+async function boardLoad(force) {
+  if (!syncOn() || (!force && Date.now() - BOARD_AT < 10 * 60000)) return;
+  BOARD_AT = Date.now();
+  try {
+    const r = await syncCall({ action: 'board-get' });
+    if (r && r.ok) { const was = JSON.stringify(BOARD); BOARD = r.items || []; store.set(BOARD_KEY, JSON.stringify(BOARD)); if (JSON.stringify(BOARD) !== was) renderBoard(); }
+  } catch { /* old script or offline: keep what we have */ }
+}
+function renderBoard() {
+  const el = $('#board'); if (!el) return;
+  if (!syncOn()) { el.innerHTML = ''; return; }
+  boardLoad();
+  const d = S.cursor || new Date(), list = (BOARD || []).filter(it => boardMatch(it, d)), edit = boardCanEdit();
+  if (!list.length && !edit) { el.innerHTML = ''; return; }
+  const sec = (k, title) => { const xs = list.filter(i => i.kind === k); return xs.length ? `<div class="bb-sub">${title}</div>` + xs.map(i => `<div class="bb-item">${esc(i.text)}${(i.grades || []).length ? ` <span class="bb-g">${i.grades.map(g => g + 'th').join(', ')}</span>` : ''}</div>`).join('') : ''; };
+  el.innerHTML = `<div class="card bb"><h4 style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>Bulletin board · ${MONTHS[d.getMonth()]}</span>${edit ? '<button class="linkbtn sm" id="bbEdit">Edit</button>' : ''}</h4>${sec('remind', 'Remind students')}${sec('ask', 'Questions to ask')}${list.length ? '' : '<div class="muted sm">Nothing for this month yet. Click Edit to add reminders and questions.</div>'}</div>`;
+  $('#bbEdit') && ($('#bbEdit').onclick = openBoardEdit);
+}
+// on a student's card: what to bring up with this student (their grade, this month)
+function boardForStudent(s) {
+  const xs = (BOARD || []).filter(it => boardMatch(it, new Date(), s.grade));
+  if (!xs.length) return '';
+  const part = (k, t) => { const a = xs.filter(i => i.kind === k); return a.length ? `<div class="bb-sub">${t}</div>${a.map(i => `<div class="bb-item">${esc(i.text)}</div>`).join('')}` : ''; };
+  return `<div class="note-box" style="margin-top:8px">${part('remind', 'Remind them')}${part('ask', 'Ask them')}</div>`;
+}
+async function openBoardEdit() {
+  await boardLoad(true);
+  let rows = (BOARD || []).map(x => ({ ...x, grades: [...(x.grades || [])] }));
+  const rowHTML = (it, i) => `<tr data-bi="${i}"><td><select data-bk>${[['remind', 'Remind'], ['ask', 'Ask']].map(([v, l]) => `<option value="${v}" ${it.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td><input type="text" data-bt value="${esc(it.text)}" maxlength="400" placeholder="${it.kind === 'ask' ? 'e.g. How are your grades looking before finals?' : 'e.g. FAFSA is open: ask a parent to start it'}"></td>
+    <td><select data-bw>${BOARD_WHEN.map(([v, l]) => `<option value="${v}" ${String(it.when || 'all') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td><div class="gr">${BOARD_GRADES.map(g => `<label><input type="checkbox" data-bg="${g}" ${(it.grades || []).includes(g) ? 'checked' : ''}>${g}</label>`).join('')}</div></td>
+    <td><button class="iconbtn sm" data-bx title="Remove">✕</button></td></tr>`;
+  openModal(`<div class="m-head"><h2>Bulletin board</h2><button class="iconbtn" data-x>✕</button></div>
+  <div class="m-body">
+    <div class="muted sm">Shows on every mentor's calendar for the month they're looking at. On a student's card, it shows what fits that student's grade. No grade checked = every grade.</div>
+    <table class="bb-ed" style="width:100%;margin-top:8px"><thead><tr class="muted sm"><td>Type</td><td>What to say or ask</td><td>When</td><td>Grades</td><td></td></tr></thead><tbody id="bb_rows"></tbody></table>
+    <div class="row" style="gap:6px;margin-top:6px"><button class="btn" id="bb_addr">+ Reminder</button><button class="btn" id="bb_adda">+ Question</button></div>
+    <div id="bb_msg" class="sm"></div>
+  </div>
+  <div class="m-foot"><button class="btn" data-x>Cancel</button><button class="btn primary" id="bb_save">Save</button></div>`, 'lg');
+  $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
+  const read = () => { $$('#bb_rows tr').forEach(tr => { const r = rows[+tr.dataset.bi]; if (!r) return; r.kind = $('[data-bk]', tr).value; r.text = $('[data-bt]', tr).value; r.when = $('[data-bw]', tr).value; r.grades = $$('[data-bg]', tr).filter(c => c.checked).map(c => c.dataset.bg); }); };
+  const paint = () => {
+    $('#bb_rows').innerHTML = rows.map(rowHTML).join('') || '<tr><td colspan="5" class="muted sm">Nothing yet.</td></tr>';
+    $$('#bb_rows [data-bx]').forEach(b => { b.onclick = () => { read(); rows.splice(+b.closest('tr').dataset.bi, 1); paint(); }; });
+  };
+  const add = kind => { read(); const m = String((S.cursor || new Date()).getMonth() + 1); rows.push({ id: '', kind, text: '', when: m, grades: [] }); paint(); const t = $$('#bb_rows [data-bt]'); t[t.length - 1]?.focus(); };
+  $('#bb_addr').onclick = () => add('remind'); $('#bb_adda').onclick = () => add('ask');
+  $('#bb_save').onclick = async () => {
+    read(); const b = $('#bb_save'); b.disabled = true; $('#bb_msg').textContent = 'Saving...';
+    try {
+      const r = await syncCall({ action: 'board-set', items: rows.filter(x => String(x.text || '').trim()) });
+      if (r.error) throw new Error(r.error);
+      BOARD = r.items || []; BOARD_AT = Date.now(); store.set(BOARD_KEY, JSON.stringify(BOARD));
+      closeModal(); renderBoard(); toast('Bulletin board saved. Mentors see it next time their calendar refreshes.');
+    } catch (e) { b.disabled = false; $('#bb_msg').innerHTML = `<span style="color:var(--red)">${esc(/Unknown action|Only the admin/.test(e.message) ? 'The team script needs updating first (v40).' : e.message)}</span>`; }
+  };
+  paint();
+}
+
 function renderCountdowns() {
   const now = new Date(), today = startOfDay(now);
   const rows = S.events.filter(e => e.starred && calById(e.calendar_id)?.visible)
