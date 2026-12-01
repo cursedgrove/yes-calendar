@@ -6396,11 +6396,11 @@ function renderUpNext() {
 const BOARD_KEY = 'yes.board.' + LS_KEY;
 let BOARD = null, BOARD_AT = 0;
 try { BOARD = JSON.parse(store.get(BOARD_KEY) || 'null'); } catch { BOARD = null; }
-const BOARD_WHEN = [['all', 'All year'], ['fall', 'Fall semester (Aug–Dec)'], ['spring', 'Spring semester (Jan–Jun)'], ...[8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7].map(m => [String(m), MONTHS[m - 1]])];
+const BOARD_WHEN = [['all', 'All year'], ['fall', 'Fall semester (Aug–Dec)'], ['spring', 'Spring semester (Jan–May)'], ...[8, 9, 10, 11, 12, 1, 2, 3, 4, 5].map(m => [String(m), MONTHS[m - 1]])];
 const BOARD_GRADES = ['9', '10', '11', '12'];
 function boardMatch(it, d, grade) {
   const m = d.getMonth() + 1, w = String(it.when || 'all');
-  const okWhen = w === 'all' || (w === 'fall' && m >= 8) || (w === 'spring' && m <= 6) || +w === m;
+  const okWhen = w === 'all' || (w === 'fall' && m >= 8) || (w === 'spring' && m <= 5) || +w === m;
   const okGrade = !grade || !(it.grades || []).length || it.grades.includes(String(grade).replace(/\D/g, ''));
   return okWhen && okGrade;
 }
