@@ -1225,7 +1225,12 @@ function loadDB() {
   return addSchoolCalendar(seedLists(SEED_LISTS));
 }
 let DB = loadDB();
+// whose calendar this tab is showing. If someone else signs in on another tab, this tab must not save its old copy over theirs
+let TAB_OWNER = store.get('yes.owner.' + LS_KEY) || '';
 function saveDB() {
+  const own = store.get('yes.owner.' + LS_KEY) || '';
+  if (TAB_OWNER && own && own !== TAB_OWNER) { location.reload(); return; }   // stale tab from the last person: reload as the new one instead of writing
+  TAB_OWNER = own || TAB_OWNER;
   try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); STORAGE_OK = true; }
   catch {
     if (STORAGE_OK) toast("This browser won't save changes. Download a backup in Settings.", { duration: 12000 });
@@ -5235,7 +5240,7 @@ async function checkOwner() {
   const L = loginInfo();
   if (!L || loginMode() !== 'mentor' || L.offline) return;
   const o = dataOwner();
-  if (!o) { store.set(OWNER_KEY(), L.name); return; }
+  if (!o) { store.set(OWNER_KEY(), L.name); TAB_OWNER = L.name; return; }
   if (o.trim().toLowerCase() !== String(L.name).trim().toLowerCase()) {
     switchPerson(L.name, '');
     await reload(); renderWho();
@@ -5246,7 +5251,7 @@ function switchPerson(name, prevName) {
   const k = x => String(x || '').trim().toLowerCase();
   let cur = dataOwner() || prevName || '';
   if (!cur && Mall().students.length) cur = 'previous';   // someone's data is here but we don't know whose
-  store.set(OWNER_KEY(), name);
+  store.set(OWNER_KEY(), name); TAB_OWNER = name;
   if (!cur || k(cur) === k(name)) return false;
   // park the last person's calendar (and their settings) so it comes back when they sign in again
   const keep = { db: DB, keys: {} };
@@ -7469,7 +7474,7 @@ function bindOnce() {
     tx0 = null;
   }, { passive: true });
 
-  addEventListener('storage', e => { if (e.key === LS_KEY) { DB = loadDB(); reload(); } });
+  addEventListener('storage', e => { if (e.key === 'yes.owner.' + LS_KEY && e.newValue && e.newValue !== TAB_OWNER) { location.reload(); return; } if (e.key === LS_KEY) { DB = loadDB(); reload(); } });
   let rz;
   addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.view === 'month') render(); }, 150); });
   matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', applyTheme);
