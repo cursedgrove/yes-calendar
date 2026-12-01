@@ -6434,7 +6434,7 @@ async function openBoardEdit() {
   await boardLoad(true);
   let rows = (BOARD || []).map(x => ({ ...x, grades: [...(x.grades || [])] }));
   const rowHTML = (it, i) => `<tr data-bi="${i}"><td><select data-bk>${[['remind', 'Remind'], ['ask', 'Ask']].map(([v, l]) => `<option value="${v}" ${it.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-    <td><input type="text" data-bt value="${esc(it.text)}" maxlength="400" placeholder="${it.kind === 'ask' ? 'e.g. How are your grades looking before finals?' : 'e.g. FAFSA is open: ask a parent to start it'}"></td>
+    <td><input type="text" data-bt value="${esc(it.text)}" maxlength="400" placeholder="${it.kind === 'ask' ? 'How are your grades?' : 'Finals are next week'}"></td>
     <td><select data-bw>${BOARD_WHEN.map(([v, l]) => `<option value="${v}" ${String(it.when || 'all') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
     <td><div class="gr">${BOARD_GRADES.map(g => `<label><input type="checkbox" data-bg="${g}" ${(it.grades || []).includes(g) ? 'checked' : ''}>${g}</label>`).join('')}</div></td>
     <td><button class="iconbtn sm" data-bx title="Remove">✕</button></td></tr>`;
