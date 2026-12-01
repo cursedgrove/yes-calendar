@@ -2223,7 +2223,7 @@ function dueText(d) {
 const dueSpan = d => d ? `<span class="${d < startOfDay(new Date()) ? 'due-over' : d <= startOfDay(new Date()) ? 'due-today' : ''}">next: ${dueText(d)}</span>` : '';
 // "P3 DSLR Photography (106, Garcia) · P6 Guitar (700, Davila)"
 // the period in front of a class ("P3 - Guitar"), as the planner Sheet writes it: taken off where the period is shown on its own
-const PER_CLS_RX = /^\s*(p(er(iod)?)?\.?\s*)?\d{1,2}(st|nd|rd|th)?\s*[-–:.)]\s*/i;
+const PER_CLS_RX = /^\s*(p(er(iod)?)?\.?\s*)?\d{1,2}(\s*[&,]\s*\d{1,2})*(st|nd|rd|th)?\s*[-–:.)]\s*/i;
 const unPer = c => String(c || '').replace(PER_CLS_RX, '');
 // class with its period, for lists that show the class alone: "P3 - AVID / P6 - Guitar"
 function perCls(s) {
