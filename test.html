@@ -2573,21 +2573,9 @@ function openDueCard(s, day) {
   <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}
   ${IS_ADMIN ? `<label class="field" style="margin-top:8px"><span>Note for ${esc(s.mentor || 'their mentor')} (shows on this student for them)</span><textarea id="an_note" rows="3" maxlength="1000" placeholder="e.g. Talk to him about attendance">${esc(an ? an.note : '')}</textarea></label>
   <div class="row" style="gap:6px">${an ? '<button class="btn" data-nrm>Remove note</button>' : ''}<button class="btn primary" data-nsave>${an ? 'Update note' : 'Pin note'}</button><span class="muted sm" id="an_msg">${an ? 'Pinned ' + esc(syncWhen(an.updated)) : ''}</span></div>` : ''}</div>
-  <div class="m-foot">${IS_ADMIN ? ((can('logins') || window.YES_ADMIN?.it) && s.mentor ? '<button class="btn left" data-drm style="color:var(--red)">Remove from roster</button>' : '') + '<button class="btn primary" data-x>Close</button>' : `<button class="btn left" data-dabs title="Absent from school today: move to the next school day">Absent today</button><button class="btn" data-dno>Didn't come in</button><button class="btn primary" data-dyes>Came in</button>`}</div>`, 'sm');
+  <div class="m-foot">${IS_ADMIN ? ((can('logins') || window.YES_ADMIN?.it) && s.mentor ? '<button class="btn left" data-drm style="color:var(--red)">Delete student</button>' : '') + '<button class="btn primary" data-x>Close</button>' : `<button class="btn left" data-dabs title="Absent from school today: move to the next school day">Absent today</button><button class="btn" data-dno>Didn't come in</button><button class="btn primary" data-dyes>Came in</button>`}</div>`, 'sm');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
-  $('#modal [data-drm]')?.addEventListener('click', async e => {
-    const b = e.currentTarget; b.disabled = true; b.textContent = 'Checking...';
-    const back = () => { b.disabled = false; b.textContent = 'Remove from roster'; };
-    try {
-      const p = await syncCall({ action: 'planner-roster-remove', mentor: s.mentor, student: s.name, dry: true });
-      if (p.error) throw new Error(p.error);
-      if (!confirm(`Take ${p.name} off ${p.mentor}'s roster?\n\nTheir row (row ${p.row} on "${p.tab}") is removed and the students under it move up. They're also deleted from ${p.mentor}'s calendar, with their past pull-outs. This can't be undone.`)) return back();
-      b.textContent = 'Removing...';
-      const r = await syncCall({ action: 'planner-roster-remove', mentor: s.mentor, student: s.name });
-      if (r.error) throw new Error(r.error);
-      closeModal(); toast(`Took ${r.name} off ${r.mentor}'s roster. They're deleted from their calendar the next time it checks the planner.`, { duration: 9000 });
-    } catch (err) { back(); toast(/Unknown action/.test(err.message) ? 'The team script needs updating first (v37).' : err.message, { duration: 9000 }); }
-  });
+  $('#modal [data-drm]')?.addEventListener('click', async () => { if (await delTeamStudents([s])) closeModal(); });
   $('#modal [data-dyes]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'reached'); });
   $('#modal [data-dno]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'no-show'); });
   $('#modal [data-dabs]')?.addEventListener('click', () => { closeModal(); markAbsent(s.id); });
@@ -2773,6 +2761,8 @@ function openRoster(keepSel) {
     downloadText(`roster-selected-${chosen().length}.csv`, rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv');
   };
   $('#modal [data-rsdel]').onclick = async () => {
+    const team = chosen().filter(s => !editable(s) && s.mentor);
+    if (team.length && IS_ADMIN && (can('logins') || window.YES_ADMIN?.it)) { const done = await delTeamStudents(team); if (done) { sel.clear(); openRoster(); } return; }
     const go = chosen().filter(editable); if (!go.length) return toast("Those students can only be changed on their mentor's calendar.");
     const ids = new Set(go.map(s => s.id)), calls = Mall().calls.filter(c => ids.has(c.student_id));
     if (!confirm(`Delete ${go.length} student${go.length === 1 ? '' : 's'}${calls.length ? ` and their ${calls.length} pull-out${calls.length === 1 ? '' : 's'}` : ''}? You can undo right after.`)) return;
@@ -5195,6 +5185,22 @@ function whoMenu() {
     _mOwn = { key: null, val: null };
     await reload(); renderWho(); showLogin();
   };
+}
+
+/* ---------- admin/IT deletes a mentor's students: off the team Sheet (their calendar deletes them on its next sync) and off their planner roster ---------- */
+async function delTeamStudents(list) {
+  if (!syncOn()) { toast('Sign in first so this can reach the team.'); return false; }
+  const who = [...new Set(list.map(s => s.mentor))].join(', ');
+  if (!confirm(`Delete ${list.length === 1 ? list[0].name : list.length + ' students'} (${who}'s)?\n\nThey're deleted from ${who}'s calendar with all their pull-outs, and taken off the roster in the planner Sheet. This can't be undone.`)) return false;
+  let ok = 0; const bad = [];
+  for (const s of list) {
+    try { const r = await syncCall({ action: 'admin-student-del', mentor: s.mentor, student: s.name }); if (r.error) throw new Error(r.error); ok++; }
+    catch (e) { if (/Unknown action/.test(e.message)) { toast('The team script needs updating first (v39).'); return false; } bad.push(`${s.name}: ${e.message}`); }
+    try { await syncCall({ action: 'planner-roster-remove', mentor: s.mentor, student: s.name }); } catch { /* not on the planner roster */ }
+  }
+  if (typeof reseedTeam === 'function') { try { await reseedTeam(); } catch { /* shows on the next refresh */ } }
+  toast(ok ? `Deleted ${ok} student${ok === 1 ? '' : 's'}. ${who}'s calendar drops ${ok === 1 ? 'them' : 'them'} on its next sync.${bad.length ? ' Not deleted: ' + bad.join('; ') : ''}` : 'Nothing deleted. ' + bad.join('; '), { duration: 10000 });
+  return ok > 0;
 }
 
 /* ---------- admin adds a student to a mentor's roster on their planner tab (the planner Sheet stays the one list) ---------- */
