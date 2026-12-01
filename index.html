@@ -2562,8 +2562,21 @@ function openDueCard(s, day) {
   <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}
   ${IS_ADMIN ? `<label class="field" style="margin-top:8px"><span>Note for ${esc(s.mentor || 'their mentor')} (shows on this student for them)</span><textarea id="an_note" rows="3" maxlength="1000" placeholder="e.g. Talk to him about attendance">${esc(an ? an.note : '')}</textarea></label>
   <div class="row" style="gap:6px">${an ? '<button class="btn" data-nrm>Remove note</button>' : ''}<button class="btn primary" data-nsave>${an ? 'Update note' : 'Pin note'}</button><span class="muted sm" id="an_msg">${an ? 'Pinned ' + esc(syncWhen(an.updated)) : ''}</span></div>` : ''}</div>
-  <div class="m-foot">${IS_ADMIN ? '<button class="btn primary" data-x>Close</button>' : `<button class="btn left" data-dabs title="Absent from school today: move to the next school day">Absent today</button><button class="btn" data-dno>Didn't come in</button><button class="btn primary" data-dyes>Came in</button>`}</div>`, 'sm');
+  <div class="m-foot">${IS_ADMIN ? ((can('logins') || window.YES_ADMIN?.it) && s.mentor ? '<button class="btn left" data-drm style="color:var(--red)">Remove from roster</button>' : '') + '<button class="btn primary" data-x>Close</button>' : `<button class="btn left" data-dabs title="Absent from school today: move to the next school day">Absent today</button><button class="btn" data-dno>Didn't come in</button><button class="btn primary" data-dyes>Came in</button>`}</div>`, 'sm');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
+  $('#modal [data-drm]')?.addEventListener('click', async e => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = 'Checking...';
+    const back = () => { b.disabled = false; b.textContent = 'Remove from roster'; };
+    try {
+      const p = await syncCall({ action: 'planner-roster-remove', mentor: s.mentor, student: s.name, dry: true });
+      if (p.error) throw new Error(p.error);
+      if (!confirm(`Take ${p.name} off ${p.mentor}'s roster?\n\nTheir row (row ${p.row} on "${p.tab}") is removed and the students under it move up. Their past pull-outs stay, and on ${p.mentor}'s calendar they're marked inactive.`)) return back();
+      b.textContent = 'Removing...';
+      const r = await syncCall({ action: 'planner-roster-remove', mentor: s.mentor, student: s.name });
+      if (r.error) throw new Error(r.error);
+      closeModal(); toast(`Took ${r.name} off ${r.mentor}'s roster. It goes inactive on their calendar the next time it checks the planner.`, { duration: 9000 });
+    } catch (err) { back(); toast(/Unknown action/.test(err.message) ? 'The team script needs updating first (v37).' : err.message, { duration: 9000 }); }
+  });
   $('#modal [data-dyes]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'reached'); });
   $('#modal [data-dno]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'no-show'); });
   $('#modal [data-dabs]')?.addEventListener('click', () => { closeModal(); markAbsent(s.id); });
@@ -4155,7 +4168,7 @@ function liveSheet(tab) {
 // what the planner tabs say: pull-outs (name, date, period, outcome) and roster students not on this calendar yet
 const COVER_FROM = '2026-11-30';   // covering sessions (another mentor's student on your planner) count from this day on
 function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose student it is, so a look-alike name on another mentor's roster stays a new student
-  const now = {}, newStu = [], unknown = [];
+  const now = {}, newStu = [], unknown = [], onRoster = new Set();
   const localMatch = makeMatcher(localNames), toLocal = n => { const k = plNorm(n), hit = localNames.find(x => plNorm(x) === k); if (hit) return hit; const r = localMatch(n); return r.found.length === 1 ? r.found[0].name : null; };
   for (const tab of tabs) {
     const a = analyzeXlsx([liveSheet(tab)]);
@@ -4176,6 +4189,7 @@ function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose
       const lm = l && mentorOf ? mentorOf.get(plNorm(l)) : '';
       if (l && plNorm(l) !== plNorm(s.name) && lm && lm.toLowerCase() !== tab.name.toLowerCase()) l = null;
       if (l) rosterLocal.set(plNorm(s.name), l); else newStu.push({ ...s, mentor: tab.name });
+      onRoster.add(plNorm(l || s.name));
     }
     // one spelling per student: the calendar's own when the roster's matches it, so the two don't cancel each other out
     const seenN = new Set(localNames.map(plNorm)), names = localNames.slice();
@@ -4205,7 +4219,7 @@ function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose
     if (vals.some(([k2, w]) => k2 !== k && w.roster && w.date === v.date && (w.period === v.period || !v.period || !w.period) && plNorm(w.name).split(' ').some(x => words.has(x)))) delete now[k];
   }
   for (const v of Object.values(now)) delete v.roster;
-  return { now, newStu, unknown };
+  return { now, newStu, unknown, onRoster: [...onRoster] };
 }
 
 /* ======================================================================== team sync through a shared Google Sheet */
@@ -4572,7 +4586,21 @@ async function plannerLiveSync(c, force = false, dry = false) {
   let prev = null; try { prev = JSON.parse(store.get(stateKey) || 'null'); } catch { prev = null; }
   let changed = false;
   const local = () => new Map(Mall().students.filter(s => !s.src).map(s => [plNorm(s.name), s]));
-  const { now, newStu } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
+  const { now, newStu, onRoster } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
+  // taken off their roster in the planner Sheet since last time: inactive here (kept, so past pull-outs still count). Skipped if the read looks broken.
+  const rosterKey = stateKey + '.roster';
+  let prevRoster = null; try { prevRoster = JSON.parse(store.get(rosterKey) || 'null'); } catch { prevRoster = null; }
+  plan.offRoster = [];
+  if (Array.isArray(prevRoster) && onRoster.length && onRoster.length >= prevRoster.length * 0.5) {
+    const nowSet = new Set(onRoster);
+    for (const k of prevRoster) {
+      if (nowSet.has(k)) continue;
+      const s = local().get(k); if (!s || s.active === false) continue;
+      plan.offRoster.push(s.name);
+      if (!dry) { try { await api('PUT', 'students/' + s.id, { ...s, active: false }); changed = true; } catch { /* next time */ } }
+    }
+  }
+  if (!dry && onRoster.length) store.set(rosterKey, JSON.stringify(onRoster));
   const yr = (store.get('yes.reset.' + LS_KEY) || '').slice(0, 10);   // after a new-school-year reset, last year's planner marks stay out
   if (yr) for (const k of Object.keys(now)) if (now[k].date < yr) delete now[k];
   plan.newStudents = newStu.map(s => s.name);
