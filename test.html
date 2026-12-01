@@ -5411,10 +5411,13 @@ async function openIT(tab, quick) {   // quick: show what we have right away (IT
    Pushing it here first wins: the branch is merged into main and removed, so the scheduled push finds nothing left to do. */
 const GH_REPO = 'cursedgrove/yes-calendar', GH_BRANCH = 'pending-update', GH_TOK = 'yes.ghToken';
 const ghTok = () => store.get(GH_TOK) || '';
-async function gh(path, method = 'GET', body) {
-  const tok = ghTok();
+let GH_TOK_BAD = false;
+async function gh(path, method = 'GET', body, noTok) {
+  const tok = noTok ? '' : ghTok();
   const r = await fetch(`https://api.github.com/repos/${GH_REPO}${path}`, { method, cache: 'no-store', headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(tok ? { Authorization: 'Bearer ' + tok } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 404 && method === 'GET') return null;
+  if (r.status === 401 && tok) { GH_TOK_BAD = true; if (method === 'GET') return gh(path, method, body, true); }   // saved token is dead: still read, but say so
+  else if (r.ok && tok) GH_TOK_BAD = false;
   if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch { /* no body */ } throw new Error(r.status === 401 ? 'GitHub turned down the token (expired or typed wrong?)' : r.status === 403 || (r.status === 404 && method !== 'GET') ? "The token isn't allowed to change this repo. Give it Contents: Read and write on yes-calendar." : `GitHub said ${r.status}${m ? ': ' + m : ''}`); }
   return r.status === 204 ? {} : r.json();
 }
@@ -5436,10 +5439,9 @@ async function itUpdatesTab(el) {
       <span class="muted sm">${tok ? 'Goes live now instead of on schedule.' : 'Add a GitHub token below first.'}</span></div>
       <div id="up_msg" class="sm" style="margin-top:6px"></div></div>`
     : `<div class="it-chk"><h4>Nothing waiting</h4><div class="muted sm">Real pages are up to date.</div></div>`}
-    <div class="it-chk"><h4>GitHub token ${tok ? '<span class="chip">saved on this computer</span>' : ''}</h4>
-      ${tok ? `<div class="row" style="gap:8px"><button class="linkbtn sm" id="up_forget">Forget the token</button></div>` : `
-      <div class="muted sm">Needs a GitHub fine-grained token for <b>yes-calendar</b> with <b>Contents: Read and write</b>. Kept in this browser only.</div>
-      <div class="row" style="gap:6px;margin-top:6px"><input id="up_tok" type="password" placeholder="github_pat_..." style="flex:1" autocomplete="off"><button class="btn" id="up_save">Save</button></div>`}
+    <div class="it-chk"><h4>GitHub token ${tok ? (GH_TOK_BAD ? '<span class="chip" style="color:var(--red)">saved one doesn\'t work anymore</span>' : '<span class="chip">saved on this computer</span>') : ''}</h4>
+      ${tok && !GH_TOK_BAD ? '' : `<div class="muted sm">${tok ? 'GitHub turned it down (expired or regenerated). Paste the new one:' : 'Needs a GitHub fine-grained token for <b>yes-calendar</b> with <b>Contents: Read and write</b>. Kept in this browser only.'}</div>`}
+      <div class="row" style="gap:6px;margin-top:6px"><input id="up_tok" type="password" placeholder="${tok ? 'Paste a new token to replace it' : 'github_pat_...'}" style="flex:1" autocomplete="off"><button class="btn" id="up_save">${tok ? 'Replace' : 'Save'}</button>${tok ? '<button class="linkbtn sm" id="up_forget">Forget it</button>' : ''}</div>
     </div>
     <div class="row" style="margin-top:6px"><button class="btn" id="up_again">Check again</button></div>`;
   $('#up_again').onclick = () => itUpdatesTab(el);
