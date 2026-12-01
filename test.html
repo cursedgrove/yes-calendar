@@ -6420,7 +6420,7 @@ function renderBoard() {
   const d = S.cursor || new Date(), list = (BOARD || []).filter(it => boardMatch(it, d)), edit = boardCanEdit();
   if (!list.length && !edit) { el.innerHTML = ''; return; }
   const sec = (k, title) => { const xs = list.filter(i => i.kind === k); return xs.length ? `<div class="bb-sub">${title}</div>` + xs.map(i => `<div class="bb-item">${esc(i.text)}${(i.grades || []).length ? ` <span class="bb-g">${i.grades.map(g => g + 'th').join(', ')}</span>` : ''}</div>`).join('') : ''; };
-  el.innerHTML = `<div class="card bb"><h4 style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>Bulletin board · ${MONTHS[d.getMonth()]}</span>${edit ? '<button class="linkbtn sm" id="bbEdit">Edit</button>' : ''}</h4>${sec('remind', 'Remind students')}${sec('ask', 'Questions to ask')}${list.length ? '' : '<div class="muted sm">Nothing for this month yet. Click Edit to add reminders and questions.</div>'}</div>`;
+  el.innerHTML = `<div class="card bb"><h4 style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>Bulletin board · ${MONTHS[d.getMonth()]}</span>${edit ? '<button class="linkbtn sm" id="bbEdit">Edit</button>' : ''}</h4>${sec('remind', 'Remind students')}${sec('ask', 'Questions to ask')}${list.length ? '' : '<div class="muted sm">Nothing yet.</div>'}</div>`;
   $('#bbEdit') && ($('#bbEdit').onclick = openBoardEdit);
 }
 // on a student's card: what to bring up with this student (their grade, this month)
