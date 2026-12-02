@@ -6122,7 +6122,7 @@ addEventListener('focus', () => checkForUpdate());
 if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch { document.documentElement.innerHTML = '<p style="font:16px sans-serif;padding:20px">Open the calendar in its own tab.</p>'; } }
 
 function applyData(d) {
-  S.user = d.user; S.settings = d.settings; S.calendars = d.calendars; S.events = d.events; S.tasks = d.tasks; S.mentor = d.mentor;
+  S.user = d.user; S.settings = d.settings; S.calendars = d.calendars; S.events = d.events; S.tasks = d.tasks; S.mentor = d.mentor; teamIdsApply();
 }
 async function reload() { applyData(await api('GET', 'bootstrap')); render(); }
 async function saveSettings(patch) {
@@ -6352,7 +6352,7 @@ function goDate(d, view) { S.cursor = startOfDay(d); if (view) S.view = view; cl
 
 /* ======================================================================== sidebar */
 function renderSidebar() {
-  renderMini(); renderUpNext(); renderMentorCard(); renderCountdowns(); if (!document.activeElement || document.activeElement.id !== 'pinQ') renderPins(); renderBoard(); renderCalList(); renderTasks();
+  renderMini(); renderUpNext(); renderMentorCard(); renderCountdowns(); teamIdsLoad(); if (!document.activeElement || document.activeElement.id !== 'pinQ') renderPins(); renderBoard(); renderCalList(); renderTasks();
   $('#holToggle').checked = !!S.settings.holidays;
   $('#userName').textContent = S.user?.username || '';
   const rl = $('#repLink'); if (rl && !rl.dataset.on) { rl.dataset.on = 1; rl.onclick = e => { e.preventDefault(); openReportProblem(); }; }
@@ -6419,6 +6419,28 @@ async function copyId(id) {
   try { await navigator.clipboard.writeText(id); }
   catch { const t = document.createElement('textarea'); t.value = id; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch { /* nothing else to try */ } t.remove(); }
   toast('Copied ' + id);
+}
+// admin/IT: every team student's ID, read off the mentors' planner rosters (IDs never go on the team Sheet). Kept in memory only
+const TEAM_IDS = new Map(); let TEAM_IDS_AT = 0;
+function teamIdsApply() {
+  if (!TEAM_IDS.size || !S.mentor || !S.mentor.students) return 0;
+  let n = 0;
+  for (const s of S.mentor.students) { if (s.idnum) continue; const id = TEAM_IDS.get(plNorm(s.name)); if (id) { s.idnum = id; n++; } }
+  return n;
+}
+async function teamIdsLoad() {
+  if (!IS_ADMIN || !syncOn() || Date.now() - TEAM_IDS_AT < 10 * 60000) return;
+  TEAM_IDS_AT = Date.now();
+  const mentors = [...new Set(Mall().students.map(s => s.mentor).filter(Boolean))];
+  for (const m of mentors) {
+    try {
+      const j = await syncCall({ action: 'planner-live', name: m });
+      const list = liveCheckins((j.tabs || []).filter(t => t.name.toLowerCase() === m.toLowerCase()), []).newStu;
+      for (const r of list) if (r.idnum) TEAM_IDS.set(plNorm(r.name), String(r.idnum).trim());
+      PIN_ROSTER.set(m, { at: Date.now(), list });
+    } catch { /* that mentor has no planner tab */ }
+  }
+  if (teamIdsApply()) { renderPins(); if (S.view !== 'mentor' || !document.querySelector('#modalWrap:not([hidden])')) render(); }
 }
 // admin/IT: IDs aren't shared to the team Sheet, so read the student's ID off their mentor's planner roster
 const PIN_ROSTER = new Map();
