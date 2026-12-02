@@ -4174,7 +4174,7 @@ function liveSheet(tab) {
 // what the planner tabs say: pull-outs (name, date, period, outcome) and roster students not on this calendar yet
 const COVER_FROM = '2026-11-30';   // covering sessions (another mentor's student on your planner) count from this day on
 function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose student it is, so a look-alike name on another mentor's roster stays a new student
-  const now = {}, newStu = [], unknown = [], onRoster = new Set();
+  const now = {}, newStu = [], unknown = [], onRoster = new Set(), rosterInfo = new Map();
   const localMatch = makeMatcher(localNames), toLocal = n => { const k = plNorm(n), hit = localNames.find(x => plNorm(x) === k); if (hit) return hit; const r = localMatch(n); return r.found.length === 1 ? r.found[0].name : null; };
   for (const tab of tabs) {
     const a = analyzeXlsx([liveSheet(tab)]);
@@ -4196,6 +4196,7 @@ function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose
       if (l && plNorm(l) !== plNorm(s.name) && lm && lm.toLowerCase() !== tab.name.toLowerCase()) l = null;
       if (l) rosterLocal.set(plNorm(s.name), l); else newStu.push({ ...s, mentor: tab.name });
       onRoster.add(plNorm(l || s.name));
+      if (l) rosterInfo.set(plNorm(l), s);
     }
     // one spelling per student: the calendar's own when the roster's matches it, so the two don't cancel each other out
     const seenN = new Set(localNames.map(plNorm)), names = localNames.slice();
@@ -4225,7 +4226,7 @@ function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose
     if (vals.some(([k2, w]) => k2 !== k && w.roster && w.date === v.date && (w.period === v.period || !v.period || !w.period) && plNorm(w.name).split(' ').some(x => words.has(x)))) delete now[k];
   }
   for (const v of Object.values(now)) delete v.roster;
-  return { now, newStu, unknown, onRoster: [...onRoster] };
+  return { now, newStu, unknown, onRoster: [...onRoster], rosterInfo };
 }
 
 /* ======================================================================== team sync through a shared Google Sheet */
@@ -4592,7 +4593,7 @@ async function plannerLiveSync(c, force = false, dry = false) {
   let prev = null; try { prev = JSON.parse(store.get(stateKey) || 'null'); } catch { prev = null; }
   let changed = false;
   const local = () => new Map(Mall().students.filter(s => !s.src).map(s => [plNorm(s.name), s]));
-  const { now, newStu, onRoster } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
+  const { now, newStu, onRoster, rosterInfo } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
   // taken off their roster in the planner Sheet since last time: deleted here, with their pull-outs. Skipped if the read looks broken or too many vanish at once.
   const rosterKey = stateKey + '.roster';
   let prevRoster = null; try { prevRoster = JSON.parse(store.get(rosterKey) || 'null'); } catch { prevRoster = null; }
@@ -4613,6 +4614,16 @@ async function plannerLiveSync(c, force = false, dry = false) {
   const yr = (store.get('yes.reset.' + LS_KEY) || '').slice(0, 10);   // after a new-school-year reset, last year's planner marks stay out
   if (yr) for (const k of Object.keys(now)) if (now[k].date < yr) delete now[k];
   plan.newStudents = newStu.map(s => s.name);
+  // the planner Sheet is the roster: keep ID, grade, period and classes on students already here in step with it
+  plan.updated = [];
+  for (const [k, r] of rosterInfo || []) {
+    const s = local().get(k); if (!s) continue;
+    const up = {};
+    for (const f of ['idnum', 'grade', 'period', 'classes', 'room', 'teacher']) { const v = String(r[f] || '').trim(); if (v && v !== String(s[f] || '').trim()) up[f] = v; }
+    if (!Object.keys(up).length) continue;
+    plan.updated.push(s.name);
+    if (!dry) { try { await api('PUT', 'students/' + s.id, { ...s, ...up }); changed = true; } catch { /* next time */ } }
+  }
   if (newStu.length && !dry) { const r = await api('POST', 'students-import', { rows: newStu }); if (r.imported) { changed = true; await reload(); } }
   const have = local(), add = [];
   const dayCalls = (s, d) => Mall().calls.filter(x => x.student_id === s.id && x.at.startsWith(d));
