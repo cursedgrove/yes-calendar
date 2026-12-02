@@ -2584,12 +2584,12 @@ function openDueCard(s, day) {
   ].filter(Boolean);
   const an = adminNote(s);
   openModal(`<div class="m-head"><h2>${esc(s.name)}</h2><button class="iconbtn" data-x>✕</button></div>
-  <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}<div><button class="linkbtn sm" data-dpin>${s.idnum ? 'Copy ID · add to Quick IDs' : 'Add to Quick IDs'}</button></div>${boardForStudent(s)}
+  <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}<div><button class="linkbtn sm" data-dpin>Copy ID · add to Quick IDs</button></div>${boardForStudent(s)}
   ${IS_ADMIN ? `<label class="field" style="margin-top:8px"><span>Note for ${esc(s.mentor || 'their mentor')} (shows on this student for them)</span><textarea id="an_note" rows="3" maxlength="1000" placeholder="e.g. Talk to him about attendance">${esc(an ? an.note : '')}</textarea></label>
   <div class="row" style="gap:6px">${an ? '<button class="btn" data-nrm>Remove note</button>' : ''}<button class="btn primary" data-nsave>${an ? 'Update note' : 'Pin note'}</button><span class="muted sm" id="an_msg">${an ? 'Pinned ' + esc(syncWhen(an.updated)) : ''}</span></div>` : ''}</div>
   <div class="m-foot">${IS_ADMIN ? ((can('logins') || window.YES_ADMIN?.it) && s.mentor ? '<button class="btn left" data-drm style="color:var(--red)">Delete student</button>' : '') + '<button class="btn primary" data-x>Close</button>' : `<button class="btn left" data-dabs title="Absent from school today: move to the next school day">Absent today</button><button class="btn" data-dno>Didn't come in</button><button class="btn primary" data-dyes>Came in</button>`}</div>`, 'sm');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
-  $('#modal [data-dpin]')?.addEventListener('click', () => { pinStudent(s); if (s.idnum) copyId(String(s.idnum).trim()); else toast('Added to Quick IDs'); });
+  $('#modal [data-dpin]')?.addEventListener('click', async () => { const id = await pinLookupId(s); pinStudent({ ...s, idnum: id }); if (id) copyId(id); else toast('Added to Quick IDs (no ID on the planner roster)'); });
   $('#modal [data-drm]')?.addEventListener('click', async () => { if (await delTeamStudents([s])) closeModal(); });
   $('#modal [data-dyes]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'reached'); });
   $('#modal [data-dno]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'no-show'); });
@@ -6420,6 +6420,19 @@ async function copyId(id) {
   catch { const t = document.createElement('textarea'); t.value = id; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch { /* nothing else to try */ } t.remove(); }
   toast('Copied ' + id);
 }
+// admin/IT: IDs aren't shared to the team Sheet, so read the student's ID off their mentor's planner roster
+const PIN_ROSTER = new Map();
+async function pinLookupId(s) {
+  if (s.idnum) return String(s.idnum).trim();
+  if (!s.mentor || !syncOn()) return '';
+  let hit = PIN_ROSTER.get(s.mentor);
+  if (!hit || Date.now() - hit.at > 5 * 60000) {
+    try { const j = await syncCall({ action: 'planner-live', name: s.mentor }); hit = { at: Date.now(), list: liveCheckins((j.tabs || []).filter(t => t.name.toLowerCase() === s.mentor.toLowerCase()), []).newStu }; PIN_ROSTER.set(s.mentor, hit); }
+    catch { return ''; }
+  }
+  const r = hit.list.find(x => plNorm(x.name) === plNorm(s.name));
+  return r && r.idnum ? String(r.idnum).trim() : '';
+}
 function pinStudent(s) {
   if (!s || !s.name) return;
   const a = pinsGet().filter(p => p.name.toLowerCase() !== s.name.toLowerCase());
@@ -6442,10 +6455,10 @@ function renderPins() {
     const t = q.value.trim().toLowerCase();
     hits = t.length < 2 ? [] : all.filter(s => s.name.toLowerCase().includes(t) || String(s.idnum || '').includes(t)).slice(0, 8);
     on = 0;
-    res.innerHTML = hits.length ? `<div class="pin-res">${hits.map((s, i) => `<div data-ph="${i}" class="${i === on ? 'on' : ''}">${esc(s.name)} <span class="muted sm">${esc(s.idnum || 'no ID')}${s.mentor && TEAMV() ? ' · ' + esc(s.mentor) : ''}</span></div>`).join('')}</div>` : (t.length >= 2 ? '<div class="muted sm" style="padding:3px">No match</div>' : '');
+    res.innerHTML = hits.length ? `<div class="pin-res">${hits.map((s, i) => `<div data-ph="${i}" class="${i === on ? 'on' : ''}">${esc(s.name)} <span class="muted sm">${esc(s.idnum || '')}${s.mentor && TEAMV() ? ' · ' + esc(s.mentor) : ''}</span></div>`).join('')}</div>` : (t.length >= 2 ? '<div class="muted sm" style="padding:3px">No match</div>' : '');
     $$('#pinRes [data-ph]').forEach(d => { d.onmousedown = e => { e.preventDefault(); pick(hits[+d.dataset.ph]); }; });
   };
-  const pick = s => { if (!s) return; pinStudent(s); if (s.idnum) copyId(String(s.idnum).trim()); };
+  const pick = async s => { if (!s) return; q.value = ''; res.innerHTML = '<div class="muted sm" style="padding:3px">Getting the ID...</div>'; const id = await pinLookupId(s); pinStudent({ ...s, idnum: id }); if (id) copyId(id); else toast('No ID for ' + s.name + ' on the planner roster'); };
   q.oninput = show;
   q.onkeydown = e => {
     if (e.key === 'Enter') { e.preventDefault(); pick(hits[on]); }
