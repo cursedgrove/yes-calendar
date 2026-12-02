@@ -111,6 +111,12 @@ textarea{resize:vertical;min-height:70px;width:100%}
 .upnext .bar{width:4px;align-self:stretch;border-radius:3px;background:var(--c)}
 .upnext .when{font-size:12px;color:var(--sub)}
 .upnext .in{margin-left:auto;font-weight:700;color:var(--accent);font-size:13px;white-space:nowrap}
+.pin-row{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:12.5px;border-bottom:1px solid var(--s0)}
+.pin-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pin-row .id{font-family:ui-monospace,Consolas,monospace;font-size:12px;cursor:pointer;padding:1px 5px;border-radius:4px;background:var(--s0)}
+.pin-row .id:hover{background:var(--accent);color:var(--base,#fff)}
+.pin-res{border:1px solid var(--s0);border-radius:6px;margin-top:3px;max-height:180px;overflow:auto}
+.pin-res div{padding:3px 6px;font-size:12.5px;cursor:pointer}.pin-res div:hover,.pin-res div.on{background:var(--s0)}
 .bb-sub{font-size:11px;font-weight:bold;color:var(--sub);margin:6px 0 2px}
 .bb-item{font-size:12.5px;line-height:1.35;padding:2px 0 2px 10px;position:relative}
 .bb-item::before{content:'';position:absolute;left:0;top:8px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
@@ -970,6 +976,7 @@ html,body{max-width:100%;overflow-x:hidden}
     </div>
     <div id="mini" class="mini"></div>
     <div id="mentorCard"></div>
+    <div id="pins"></div>
     <div id="board"></div>
     <div id="upnext"></div>
     <div id="countdowns"></div>
@@ -2595,11 +2602,12 @@ function openDueCard(s, day) {
   ].filter(Boolean);
   const an = adminNote(s);
   openModal(`<div class="m-head"><h2>${esc(s.name)}</h2><button class="iconbtn" data-x>✕</button></div>
-  <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}${boardForStudent(s)}
+  <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}<div><button class="linkbtn sm" data-dpin>${s.idnum ? 'Copy ID · add to Quick IDs' : 'Add to Quick IDs'}</button></div>${boardForStudent(s)}
   ${IS_ADMIN ? `<label class="field" style="margin-top:8px"><span>Note for ${esc(s.mentor || 'their mentor')} (shows on this student for them)</span><textarea id="an_note" rows="3" maxlength="1000" placeholder="e.g. Talk to him about attendance">${esc(an ? an.note : '')}</textarea></label>
   <div class="row" style="gap:6px">${an ? '<button class="btn" data-nrm>Remove note</button>' : ''}<button class="btn primary" data-nsave>${an ? 'Update note' : 'Pin note'}</button><span class="muted sm" id="an_msg">${an ? 'Pinned ' + esc(syncWhen(an.updated)) : ''}</span></div>` : ''}</div>
   <div class="m-foot">${IS_ADMIN ? ((can('logins') || window.YES_ADMIN?.it) && s.mentor ? '<button class="btn left" data-drm style="color:var(--red)">Delete student</button>' : '') + '<button class="btn primary" data-x>Close</button>' : `<button class="btn left" data-dabs title="Absent from school today: move to the next school day">Absent today</button><button class="btn" data-dno>Didn't come in</button><button class="btn primary" data-dyes>Came in</button>`}</div>`, 'sm');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
+  $('#modal [data-dpin]')?.addEventListener('click', () => { pinStudent(s); if (s.idnum) copyId(String(s.idnum).trim()); else toast('Added to Quick IDs'); });
   $('#modal [data-drm]')?.addEventListener('click', async () => { if (await delTeamStudents([s])) closeModal(); });
   $('#modal [data-dyes]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'reached'); });
   $('#modal [data-dno]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'no-show'); });
@@ -6409,7 +6417,7 @@ function goDate(d, view) { S.cursor = startOfDay(d); if (view) S.view = view; cl
 
 /* ======================================================================== sidebar */
 function renderSidebar() {
-  renderMini(); renderUpNext(); renderMentorCard(); renderCountdowns(); renderBoard(); renderCalList(); renderTasks();
+  renderMini(); renderUpNext(); renderMentorCard(); renderCountdowns(); if (!document.activeElement || document.activeElement.id !== 'pinQ') renderPins(); renderBoard(); renderCalList(); renderTasks();
   $('#holToggle').checked = !!S.settings.holidays;
   $('#userName').textContent = S.user?.username || '';
   const rl = $('#repLink'); if (rl && !rl.dataset.on) { rl.dataset.on = 1; rl.onclick = e => { e.preventDefault(); openReportProblem(); }; }
@@ -6468,6 +6476,49 @@ function renderUpNext() {
   $('#upnext').style.display = h ? 'flex' : 'none';
   $('#upnext').style.flexDirection = 'column'; $('#upnext').style.gap = '8px';
 }
+/* ---------- quick ID list: pin students and copy their ID with one click (for PowerSchool). Kept on this computer only ---------- */
+const PIN_KEY = 'yes.pins.' + LS_KEY;
+const pinsGet = () => { try { const a = JSON.parse(store.get(PIN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+const pinsSet = a => store.set(PIN_KEY, JSON.stringify(a.slice(0, 40)));
+async function copyId(id) {
+  try { await navigator.clipboard.writeText(id); }
+  catch { const t = document.createElement('textarea'); t.value = id; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch { /* nothing else to try */ } t.remove(); }
+  toast('Copied ' + id);
+}
+function pinStudent(s) {
+  if (!s || !s.name) return;
+  const a = pinsGet().filter(p => p.name.toLowerCase() !== s.name.toLowerCase());
+  a.unshift({ name: s.name, id: String(s.idnum || '').trim(), grade: String(s.grade || ''), mentor: s.mentor || '' });
+  pinsSet(a); renderPins();
+}
+function renderPins() {
+  const el = $('#pins'); if (!el) return;
+  const pins = pinsGet(), all = Mall().students;
+  // keep IDs current if one was added to the student later
+  pins.forEach(p => { if (!p.id) { const s = all.find(x => x.name.toLowerCase() === p.name.toLowerCase()); if (s && s.idnum) p.id = String(s.idnum).trim(); } });
+  el.innerHTML = `<div class="card"><h4 style="display:flex;justify-content:space-between;align-items:center"><span>Quick IDs</span>${pins.length ? '<button class="linkbtn sm" id="pinClear">Clear</button>' : ''}</h4>
+    <input id="pinQ" placeholder="Find a student" autocomplete="off" style="width:100%"><div id="pinRes"></div>
+    <div style="margin-top:4px">${pins.map((p, i) => `<div class="pin-row"><span class="nm" title="${esc(p.name)}${p.mentor ? ' · ' + esc(p.mentor) : ''}">${esc(p.name)}</span>${p.id ? `<span class="id" data-pcopy="${esc(p.id)}" title="Copy">${esc(p.id)}</span>` : '<span class="muted sm">no ID</span>'}<button class="iconbtn sm" data-prm="${i}" title="Remove">✕</button></div>`).join('')}</div></div>`;
+  $$('#pins [data-pcopy]').forEach(b => { b.onclick = () => copyId(b.dataset.pcopy); });
+  $$('#pins [data-prm]').forEach(b => { b.onclick = () => { const a = pinsGet(); a.splice(+b.dataset.prm, 1); pinsSet(a); renderPins(); }; });
+  $('#pinClear') && ($('#pinClear').onclick = () => { pinsSet([]); renderPins(); });
+  const q = $('#pinQ'), res = $('#pinRes'); let hits = [], on = 0;
+  const show = () => {
+    const t = q.value.trim().toLowerCase();
+    hits = t.length < 2 ? [] : all.filter(s => s.name.toLowerCase().includes(t) || String(s.idnum || '').includes(t)).slice(0, 8);
+    on = 0;
+    res.innerHTML = hits.length ? `<div class="pin-res">${hits.map((s, i) => `<div data-ph="${i}" class="${i === on ? 'on' : ''}">${esc(s.name)} <span class="muted sm">${esc(s.idnum || 'no ID')}${s.mentor && TEAMV() ? ' · ' + esc(s.mentor) : ''}</span></div>`).join('')}</div>` : (t.length >= 2 ? '<div class="muted sm" style="padding:3px">No match</div>' : '');
+    $$('#pinRes [data-ph]').forEach(d => { d.onmousedown = e => { e.preventDefault(); pick(hits[+d.dataset.ph]); }; });
+  };
+  const pick = s => { if (!s) return; pinStudent(s); if (s.idnum) copyId(String(s.idnum).trim()); };
+  q.oninput = show;
+  q.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); pick(hits[on]); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!hits.length) return; on = (on + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; $$('#pinRes [data-ph]').forEach((d, i) => d.classList.toggle('on', i === on)); }
+    else if (e.key === 'Escape') { q.value = ''; show(); }
+  };
+}
+
 /* ---------- bulletin board: reminders and questions to ask, by month / semester / grade. Admin and IT edit it; everyone sees it ---------- */
 const BOARD_KEY = 'yes.board.' + LS_KEY;
 let BOARD = null, BOARD_AT = 0;
