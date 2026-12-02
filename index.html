@@ -111,6 +111,12 @@ textarea{resize:vertical;min-height:70px;width:100%}
 .upnext .bar{width:4px;align-self:stretch;border-radius:3px;background:var(--c)}
 .upnext .when{font-size:12px;color:var(--sub)}
 .upnext .in{margin-left:auto;font-weight:700;color:var(--accent);font-size:13px;white-space:nowrap}
+.pin-row{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:12.5px;border-bottom:1px solid var(--s0)}
+.pin-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pin-row .id{font-family:ui-monospace,Consolas,monospace;font-size:12px;cursor:pointer;padding:1px 5px;border-radius:4px;background:var(--s0)}
+.pin-row .id:hover{background:var(--accent);color:var(--base,#fff)}
+.pin-res{border:1px solid var(--s0);border-radius:6px;margin-top:3px;max-height:180px;overflow:auto}
+.pin-res div{padding:3px 6px;font-size:12.5px;cursor:pointer}.pin-res div:hover,.pin-res div.on{background:var(--s0)}
 .bb-sub{font-size:11px;font-weight:bold;color:var(--sub);margin:6px 0 2px}
 .bb-item{font-size:12.5px;line-height:1.35;padding:2px 0 2px 10px;position:relative}
 .bb-item::before{content:'';position:absolute;left:0;top:8px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
@@ -970,6 +976,7 @@ html,body{max-width:100%;overflow-x:hidden}
     </div>
     <div id="mini" class="mini"></div>
     <div id="mentorCard"></div>
+    <div id="pins"></div>
     <div id="board"></div>
     <div id="upnext"></div>
     <div id="countdowns"></div>
@@ -2577,11 +2584,12 @@ function openDueCard(s, day) {
   ].filter(Boolean);
   const an = adminNote(s);
   openModal(`<div class="m-head"><h2>${esc(s.name)}</h2><button class="iconbtn" data-x>✕</button></div>
-  <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}${boardForStudent(s)}
+  <div class="m-body due-card">${!IS_ADMIN && an ? `<div class="note-box"><b>Note from your admin</b><div>${esc(an.note)}</div><span class="muted sm">${esc(syncWhen(an.updated))}</span></div>` : ''}${info.map(t => `<div>${esc(t)}</div>`).join('')}<div><button class="linkbtn sm" data-dpin>Copy ID · add to Quick IDs</button></div>${boardForStudent(s)}
   ${IS_ADMIN ? `<label class="field" style="margin-top:8px"><span>Note for ${esc(s.mentor || 'their mentor')} (shows on this student for them)</span><textarea id="an_note" rows="3" maxlength="1000" placeholder="e.g. Talk to him about attendance">${esc(an ? an.note : '')}</textarea></label>
   <div class="row" style="gap:6px">${an ? '<button class="btn" data-nrm>Remove note</button>' : ''}<button class="btn primary" data-nsave>${an ? 'Update note' : 'Pin note'}</button><span class="muted sm" id="an_msg">${an ? 'Pinned ' + esc(syncWhen(an.updated)) : ''}</span></div>` : ''}</div>
   <div class="m-foot">${IS_ADMIN ? ((can('logins') || window.YES_ADMIN?.it) && s.mentor ? '<button class="btn left" data-drm style="color:var(--red)">Delete student</button>' : '') + '<button class="btn primary" data-x>Close</button>' : `<button class="btn left" data-dabs title="Absent from school today: move to the next school day">Absent today</button><button class="btn" data-dno>Didn't come in</button><button class="btn primary" data-dyes>Came in</button>`}</div>`, 'sm');
   $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
+  $('#modal [data-dpin]')?.addEventListener('click', async () => { const id = await pinLookupId(s); pinStudent({ ...s, idnum: id }); if (id) copyId(id); else toast('Added to Quick IDs (no ID on the planner roster)'); });
   $('#modal [data-drm]')?.addEventListener('click', async () => { if (await delTeamStudents([s])) closeModal(); });
   $('#modal [data-dyes]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'reached'); });
   $('#modal [data-dno]')?.addEventListener('click', () => { closeModal(); quickLog(s.id, 'no-show'); });
@@ -4176,7 +4184,7 @@ function liveSheet(tab) {
 // what the planner tabs say: pull-outs (name, date, period, outcome) and roster students not on this calendar yet
 const COVER_FROM = '2026-11-30';   // covering sessions (another mentor's student on your planner) count from this day on
 function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose student it is, so a look-alike name on another mentor's roster stays a new student
-  const now = {}, newStu = [], unknown = [], onRoster = new Set();
+  const now = {}, newStu = [], unknown = [], onRoster = new Set(), rosterInfo = new Map();
   const localMatch = makeMatcher(localNames), toLocal = n => { const k = plNorm(n), hit = localNames.find(x => plNorm(x) === k); if (hit) return hit; const r = localMatch(n); return r.found.length === 1 ? r.found[0].name : null; };
   for (const tab of tabs) {
     const a = analyzeXlsx([liveSheet(tab)]);
@@ -4198,6 +4206,7 @@ function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose
       if (l && plNorm(l) !== plNorm(s.name) && lm && lm.toLowerCase() !== tab.name.toLowerCase()) l = null;
       if (l) rosterLocal.set(plNorm(s.name), l); else newStu.push({ ...s, mentor: tab.name });
       onRoster.add(plNorm(l || s.name));
+      if (l) rosterInfo.set(plNorm(l), s);
     }
     // one spelling per student: the calendar's own when the roster's matches it, so the two don't cancel each other out
     const seenN = new Set(localNames.map(plNorm)), names = localNames.slice();
@@ -4227,7 +4236,7 @@ function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose
     if (vals.some(([k2, w]) => k2 !== k && w.roster && w.date === v.date && (w.period === v.period || !v.period || !w.period) && plNorm(w.name).split(' ').some(x => words.has(x)))) delete now[k];
   }
   for (const v of Object.values(now)) delete v.roster;
-  return { now, newStu, unknown, onRoster: [...onRoster] };
+  return { now, newStu, unknown, onRoster: [...onRoster], rosterInfo };
 }
 
 /* ======================================================================== team sync through a shared Google Sheet */
@@ -4594,7 +4603,7 @@ async function plannerLiveSync(c, force = false, dry = false) {
   let prev = null; try { prev = JSON.parse(store.get(stateKey) || 'null'); } catch { prev = null; }
   let changed = false;
   const local = () => new Map(Mall().students.filter(s => !s.src).map(s => [plNorm(s.name), s]));
-  const { now, newStu, onRoster } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
+  const { now, newStu, onRoster, rosterInfo } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
   // taken off their roster in the planner Sheet since last time: deleted here, with their pull-outs. Skipped if the read looks broken or too many vanish at once.
   const rosterKey = stateKey + '.roster';
   let prevRoster = null; try { prevRoster = JSON.parse(store.get(rosterKey) || 'null'); } catch { prevRoster = null; }
@@ -4615,6 +4624,16 @@ async function plannerLiveSync(c, force = false, dry = false) {
   const yr = (store.get('yes.reset.' + LS_KEY) || '').slice(0, 10);   // after a new-school-year reset, last year's planner marks stay out
   if (yr) for (const k of Object.keys(now)) if (now[k].date < yr) delete now[k];
   plan.newStudents = newStu.map(s => s.name);
+  // the planner Sheet is the roster: keep ID, grade, period and classes on students already here in step with it
+  plan.updated = [];
+  for (const [k, r] of rosterInfo || []) {
+    const s = local().get(k); if (!s) continue;
+    const up = {};
+    for (const f of ['idnum', 'grade', 'period', 'classes', 'room', 'teacher']) { const v = String(r[f] || '').trim(); if (v && v !== String(s[f] || '').trim()) up[f] = v; }
+    if (!Object.keys(up).length) continue;
+    plan.updated.push(s.name);
+    if (!dry) { try { await api('PUT', 'students/' + s.id, { ...s, ...up }); changed = true; } catch { /* next time */ } }
+  }
   if (newStu.length && !dry) { const r = await api('POST', 'students-import', { rows: newStu }); if (r.imported) { changed = true; await reload(); } }
   const have = local(), add = [];
   const dayCalls = (s, d) => Mall().calls.filter(x => x.student_id === s.id && x.at.startsWith(d));
@@ -6161,7 +6180,7 @@ addEventListener('focus', () => checkForUpdate());
 if (window.top !== window.self) { try { window.top.location = window.self.location.href; } catch { document.documentElement.innerHTML = '<p style="font:16px sans-serif;padding:20px">Open the calendar in its own tab.</p>'; } }
 
 function applyData(d) {
-  S.user = d.user; S.settings = d.settings; S.calendars = d.calendars; S.events = d.events; S.tasks = d.tasks; S.mentor = d.mentor;
+  S.user = d.user; S.settings = d.settings; S.calendars = d.calendars; S.events = d.events; S.tasks = d.tasks; S.mentor = d.mentor; teamIdsApply();
 }
 async function reload() { applyData(await api('GET', 'bootstrap')); render(); }
 async function saveSettings(patch) {
@@ -6391,7 +6410,7 @@ function goDate(d, view) { S.cursor = startOfDay(d); if (view) S.view = view; cl
 
 /* ======================================================================== sidebar */
 function renderSidebar() {
-  renderMini(); renderUpNext(); renderMentorCard(); renderCountdowns(); renderBoard(); renderCalList(); renderTasks();
+  renderMini(); renderUpNext(); renderMentorCard(); renderCountdowns(); teamIdsLoad(); if (!document.activeElement || document.activeElement.id !== 'pinQ') renderPins(); renderBoard(); renderCalList(); renderTasks();
   $('#holToggle').checked = !!S.settings.holidays;
   $('#userName').textContent = S.user?.username || '';
   const rl = $('#repLink'); if (rl && !rl.dataset.on) { rl.dataset.on = 1; rl.onclick = e => { e.preventDefault(); openReportProblem(); }; }
@@ -6450,6 +6469,84 @@ function renderUpNext() {
   $('#upnext').style.display = h ? 'flex' : 'none';
   $('#upnext').style.flexDirection = 'column'; $('#upnext').style.gap = '8px';
 }
+/* ---------- quick ID list: pin students and copy their ID with one click (for PowerSchool). Kept on this computer only ---------- */
+const PIN_KEY = 'yes.pins.' + LS_KEY;
+const pinsGet = () => { try { const a = JSON.parse(store.get(PIN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+const pinsSet = a => store.set(PIN_KEY, JSON.stringify(a.slice(0, 40)));
+async function copyId(id) {
+  try { await navigator.clipboard.writeText(id); }
+  catch { const t = document.createElement('textarea'); t.value = id; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch { /* nothing else to try */ } t.remove(); }
+  toast('Copied ' + id);
+}
+// admin/IT: every team student's ID, read off the mentors' planner rosters (IDs never go on the team Sheet). Kept in memory only
+const TEAM_IDS = new Map(); let TEAM_IDS_AT = 0;
+function teamIdsApply() {
+  if (!TEAM_IDS.size || !S.mentor || !S.mentor.students) return 0;
+  let n = 0;
+  for (const s of S.mentor.students) { if (s.idnum) continue; const id = TEAM_IDS.get(plNorm(s.name)); if (id) { s.idnum = id; n++; } }
+  return n;
+}
+async function teamIdsLoad() {
+  if (!IS_ADMIN || !syncOn() || Date.now() - TEAM_IDS_AT < 10 * 60000) return;
+  TEAM_IDS_AT = Date.now();
+  const mentors = [...new Set(Mall().students.map(s => s.mentor).filter(Boolean))];
+  for (const m of mentors) {
+    try {
+      const j = await syncCall({ action: 'planner-live', name: m });
+      const list = liveCheckins((j.tabs || []).filter(t => t.name.toLowerCase() === m.toLowerCase()), []).newStu;
+      for (const r of list) if (r.idnum) TEAM_IDS.set(plNorm(r.name), String(r.idnum).trim());
+      PIN_ROSTER.set(m, { at: Date.now(), list });
+    } catch { /* that mentor has no planner tab */ }
+  }
+  if (teamIdsApply()) { renderPins(); if (S.view !== 'mentor' || !document.querySelector('#modalWrap:not([hidden])')) render(); }
+}
+// admin/IT: IDs aren't shared to the team Sheet, so read the student's ID off their mentor's planner roster
+const PIN_ROSTER = new Map();
+async function pinLookupId(s) {
+  if (s.idnum) return String(s.idnum).trim();
+  if (!s.mentor || !syncOn()) return '';
+  let hit = PIN_ROSTER.get(s.mentor);
+  if (!hit || Date.now() - hit.at > 5 * 60000) {
+    try { const j = await syncCall({ action: 'planner-live', name: s.mentor }); hit = { at: Date.now(), list: liveCheckins((j.tabs || []).filter(t => t.name.toLowerCase() === s.mentor.toLowerCase()), []).newStu }; PIN_ROSTER.set(s.mentor, hit); }
+    catch { return ''; }
+  }
+  const r = hit.list.find(x => plNorm(x.name) === plNorm(s.name));
+  return r && r.idnum ? String(r.idnum).trim() : '';
+}
+function pinStudent(s) {
+  if (!s || !s.name) return;
+  const a = pinsGet().filter(p => p.name.toLowerCase() !== s.name.toLowerCase());
+  a.unshift({ name: s.name, id: String(s.idnum || '').trim(), grade: String(s.grade || ''), mentor: s.mentor || '' });
+  pinsSet(a); renderPins();
+}
+function renderPins() {
+  const el = $('#pins'); if (!el) return;
+  const pins = pinsGet(), all = Mall().students;
+  // keep IDs current if one was added to the student later
+  pins.forEach(p => { if (!p.id) { const s = all.find(x => x.name.toLowerCase() === p.name.toLowerCase()); if (s && s.idnum) p.id = String(s.idnum).trim(); } });
+  el.innerHTML = `<div class="card"><h4 style="display:flex;justify-content:space-between;align-items:center"><span>Quick IDs</span>${pins.length ? '<button class="linkbtn sm" id="pinClear">Clear</button>' : ''}</h4>
+    <input id="pinQ" placeholder="Find a student" autocomplete="off" style="width:100%"><div id="pinRes"></div>
+    <div style="margin-top:4px">${pins.map((p, i) => `<div class="pin-row"><span class="nm" title="${esc(p.name)}${p.mentor ? ' · ' + esc(p.mentor) : ''}">${esc(p.name)}</span>${p.id ? `<span class="id" data-pcopy="${esc(p.id)}" title="Copy">${esc(p.id)}</span>` : '<span class="muted sm">no ID</span>'}<button class="iconbtn sm" data-prm="${i}" title="Remove">✕</button></div>`).join('')}</div></div>`;
+  $$('#pins [data-pcopy]').forEach(b => { b.onclick = () => copyId(b.dataset.pcopy); });
+  $$('#pins [data-prm]').forEach(b => { b.onclick = () => { const a = pinsGet(); a.splice(+b.dataset.prm, 1); pinsSet(a); renderPins(); }; });
+  $('#pinClear') && ($('#pinClear').onclick = () => { pinsSet([]); renderPins(); });
+  const q = $('#pinQ'), res = $('#pinRes'); let hits = [], on = 0;
+  const show = () => {
+    const t = q.value.trim().toLowerCase();
+    hits = t.length < 2 ? [] : all.filter(s => s.name.toLowerCase().includes(t) || String(s.idnum || '').includes(t)).slice(0, 8);
+    on = 0;
+    res.innerHTML = hits.length ? `<div class="pin-res">${hits.map((s, i) => `<div data-ph="${i}" class="${i === on ? 'on' : ''}">${esc(s.name)} <span class="muted sm">${esc(s.idnum || '')}${s.mentor && TEAMV() ? ' · ' + esc(s.mentor) : ''}</span></div>`).join('')}</div>` : (t.length >= 2 ? '<div class="muted sm" style="padding:3px">No match</div>' : '');
+    $$('#pinRes [data-ph]').forEach(d => { d.onmousedown = e => { e.preventDefault(); pick(hits[+d.dataset.ph]); }; });
+  };
+  const pick = async s => { if (!s) return; q.value = ''; res.innerHTML = '<div class="muted sm" style="padding:3px">Getting the ID...</div>'; const id = await pinLookupId(s); pinStudent({ ...s, idnum: id }); if (id) copyId(id); else toast('No ID for ' + s.name + ' on the planner roster'); };
+  q.oninput = show;
+  q.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); pick(hits[on]); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!hits.length) return; on = (on + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; $$('#pinRes [data-ph]').forEach((d, i) => d.classList.toggle('on', i === on)); }
+    else if (e.key === 'Escape') { q.value = ''; show(); }
+  };
+}
+
 /* ---------- bulletin board: reminders and questions to ask, by month / semester / grade. Admin and IT edit it; everyone sees it ---------- */
 const BOARD_KEY = 'yes.board.' + LS_KEY;
 let BOARD = null, BOARD_AT = 0;
