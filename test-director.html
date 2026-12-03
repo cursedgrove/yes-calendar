@@ -926,7 +926,7 @@ html,body{max-width:100%;overflow-x:hidden}
 
 
 /* Mentoring is home: first and a bit bigger; search sits in the sidebar */
-#viewSeg [data-view="mentor"]{font-size:14.5px;font-weight:700;padding:6px 15px}
+#viewSeg [data-view="mentor"],#viewSeg [data-view="director"]{font-size:14.5px;font-weight:700;padding:6px 15px}
 .sidebar .search{margin:8px 0 4px}
 .sidebar .search input{width:100%;box-sizing:border-box}
 .sidebar .search-results{left:0;right:auto;width:100%;box-sizing:border-box}
@@ -961,13 +961,13 @@ html,body{max-width:100%;overflow-x:hidden}
     <button class="title-btn" id="titleBtn" title="Jump to a date"><span id="title"></span> ▾</button>
     <input type="date" id="jumpDate" class="visually-hidden" tabindex="-1">
     <div class="seg" id="viewSeg">
+      <button data-view="director" title="Director dashboard">Director</button>
       <button data-view="mentor" title="Mentoring tracker (O)">Mentoring</button>
       <button data-view="day" title="Day (D)">Day</button>
       <button data-view="week" title="Week (W)">Week</button>
       <button data-view="month" title="Month (M)">Month</button>
       <button data-view="year" title="Year (Y)">Year</button>
       <button data-view="agenda" title="Agenda (A)">Agenda</button>
-      <button data-view="director" title="Director dashboard">Director</button>
     </div>
     <div class="spacer"></div>
     <button class="btn" id="insightsBtn" title="Time insights (I)">Stats</button>
