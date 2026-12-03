@@ -2003,7 +2003,9 @@ function myMentor() {
 }
 /* ---------- schools: each mentor's school comes from their planner tab ("Daisy - Davis", "Maria - Johansen") ---------- */
 const SCHOOL_FULL0 = { Davis: 'Grace M. Davis High School', Johansen: 'Johansen High School' };
-const schoolFull = site => ((typeof SY !== 'undefined' && SY.schoolNames) || {})[site] || SCHOOL_FULL0[site] || (site ? site + ' High School' : '');
+// "Davis" -> "Davis High School", but "Modesto High" -> "Modesto High School" (not "High High")
+const guessFull = site => !site ? '' : /\bhigh$/i.test(site) ? site + ' School' : /\b(school|academy)\b/i.test(site) ? site : site + ' High School';
+const schoolFull = site => ((typeof SY !== 'undefined' && SY.schoolNames) || {})[site] || SCHOOL_FULL0[site] || guessFull(site);
 function siteMap() {
   if (typeof SY !== 'undefined' && SY.sites) return SY.sites;
   try { const v = JSON.parse(store.get('yes.sites.' + LS_KEY) || 'null'); if (v && v.sites) { if (typeof SY !== 'undefined') { SY.sites = v.sites; SY.schoolNames = v.schools || {}; } return v.sites; } } catch { /* none yet */ }
@@ -3557,8 +3559,8 @@ async function ovSchools(el, note = '') {
     tr.querySelector('[data-sa=save]').onclick = () => save(k, tr.querySelector('[data-full]').value.trim(), false, `Saved ${k}.`);
     tr.querySelector('[data-sa=del]').onclick = () => { if (confirm(`Remove ${k}? Its mentors stop showing under a school (their data stays). You can add it back any time.`)) save(k, '', true, `Removed ${k}.`); };
   });
-  $$('#ov_body [data-add]').forEach(b => { b.onclick = () => save(b.dataset.add, b.dataset.add + ' High School', false, `Added ${b.dataset.add}.`); });
-  $('#sc_add').onclick = () => { const site = $('#sc_site').value.trim(); if (!site) return toast('Type the short name'); save(site, $('#sc_full').value.trim() || site + ' High School', false, `Added ${site}.`); };
+  $$('#ov_body [data-add]').forEach(b => { b.onclick = () => save(b.dataset.add, guessFull(b.dataset.add), false, `Added ${b.dataset.add}.`); });
+  $('#sc_add').onclick = () => { const site = $('#sc_site').value.trim(); if (!site) return toast('Type the short name'); save(site, $('#sc_full').value.trim() || guessFull(site), false, `Added ${site}.`); };
 }
 
 /* ---------- the Director page: the Overview as a full page (the "Director" tab), with the whole admin view around it ---------- */
