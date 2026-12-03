@@ -924,6 +924,12 @@ html,body{max-width:100%;overflow-x:hidden}
 /* the Director page has one more view tab: on tablets Year and Agenda make room for it */
 @media (max-width:900px){ body.dir-on #viewSeg [data-view="year"],body.dir-on #viewSeg [data-view="agenda"]{display:none!important} }
 
+
+/* Mentoring is home: first and a bit bigger; search sits in the sidebar */
+#viewSeg [data-view="mentor"]{font-size:14.5px;font-weight:700;padding:6px 15px}
+.sidebar .search{margin:8px 0 4px}
+.sidebar .search input{width:100%;box-sizing:border-box}
+.sidebar .search-results{left:0;right:auto;width:100%;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -954,20 +960,16 @@ html,body{max-width:100%;overflow-x:hidden}
     </div>
     <button class="title-btn" id="titleBtn" title="Jump to a date"><span id="title"></span> ▾</button>
     <input type="date" id="jumpDate" class="visually-hidden" tabindex="-1">
-    <div class="spacer"></div>
-    <div class="search">
-      <input id="searchInput" placeholder="Search..." autocomplete="off">
-      <div id="searchResults" class="search-results" hidden></div>
-    </div>
     <div class="seg" id="viewSeg">
+      <button data-view="mentor" title="Mentoring tracker (O)">Mentoring</button>
       <button data-view="day" title="Day (D)">Day</button>
       <button data-view="week" title="Week (W)">Week</button>
       <button data-view="month" title="Month (M)">Month</button>
       <button data-view="year" title="Year (Y)">Year</button>
       <button data-view="agenda" title="Agenda (A)">Agenda</button>
-      <button data-view="mentor" title="Mentoring tracker (O)">Mentoring</button>
       <button data-view="director" title="Director dashboard">Director</button>
     </div>
+    <div class="spacer"></div>
     <button class="btn" id="insightsBtn" title="Time insights (I)">Stats</button>
     <button class="btn" id="themeBtn" title="Themes: seasonal looks, light and dark">Theme</button>
     <button class="btn" id="settingsBtn" title="Settings">Settings</button>
@@ -975,6 +977,10 @@ html,body{max-width:100%;overflow-x:hidden}
 
   <aside class="sidebar" id="sidebar">
     <button class="btn primary create" id="createBtn">New event</button>
+    <div class="search">
+      <input id="searchInput" placeholder="Search..." autocomplete="off">
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
     <div class="quick">
       <input id="quickInput" placeholder='quick add (ex: lunch fri 1pm)' autocomplete="off">
       <div id="quickPreview" class="quick-preview"></div>
