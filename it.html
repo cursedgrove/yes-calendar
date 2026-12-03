@@ -4650,6 +4650,27 @@ async function plannerLiveSync(c, force = false, dry = false) {
   let prev = null; try { prev = JSON.parse(store.get(stateKey) || 'null'); } catch { prev = null; }
   let changed = false;
   const local = () => new Map(Mall().students.filter(s => !s.src).map(s => [plNorm(s.name), s]));
+  // a shared roster was taken away (admin/IT unchecked it): drop that mentor's students from this calendar.
+  // Only when the script says which tabs it meant to read (v46+), so a tab that failed to load never counts as unshared.
+  if (Array.isArray(j.names)) {
+    const meK = String(c.name).trim().toLowerCase(), want = new Set(j.names.map(x => String(x).trim().toLowerCase()));
+    const tabKey = stateKey + '.tabs';
+    let tabPrev = null; try { tabPrev = JSON.parse(store.get(tabKey) || 'null'); } catch { tabPrev = null; }
+    if (!Array.isArray(tabPrev)) {   // first time: any other mentor with a whole roster here came from a shared tab (a covered student or two doesn't count)
+      const cnt = {}; for (const s of Mall().students) if (!s.src && s.mentor) { const k = s.mentor.trim().toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; }
+      tabPrev = Object.keys(cnt).filter(k => cnt[k] >= 5);
+    }
+    plan.unshared = [];
+    for (const gone of (Array.isArray(tabPrev) ? tabPrev : []).filter(n => n !== meK && !want.has(n))) {
+      for (const s of Mall().students.filter(x => !x.src && String(x.mentor || '').trim().toLowerCase() === gone)) {
+        plan.unshared.push(s.name);
+        if (!dry) { try { await api('DELETE', 'students/' + s.id); changed = true; } catch { /* already gone */ } }
+      }
+      if (!dry && helpView().toLowerCase() === gone) store.set(HELP_KEY(), '');
+    }
+    if (!dry) store.set(tabKey, JSON.stringify([...want]));
+    if (!dry && plan.unshared.length) { await reload(); toast("A shared roster was turned off: those students were taken off this calendar."); }
+  }
   const { now, newStu, onRoster, rosterInfo } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
   // taken off their roster in the planner Sheet since last time: deleted here, with their pull-outs. Skipped if the read looks broken or too many vanish at once.
   const rosterKey = stateKey + '.roster';
