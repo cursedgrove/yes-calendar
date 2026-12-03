@@ -2472,7 +2472,7 @@ function quickBar(id, compact) {
     ${compact ? '' : '<b class="qbar-t">Log a pull-out</b>'}
     <input class="qb-name" list="qbl_${id}" placeholder="${compact ? 'Who came in?' : "Who came in? Type a name (or several: Erik, Habil, Damian)"}" aria-label="Student name">
     <datalist id="qbl_${id}">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <select class="qb-when" title="When">${['now', '1', '2', '3', '4', 'L', '5', '6', '7'].map(v => `<option value="${v}">${v === 'now' ? 'Now' : v === 'L' ? 'Lunch' : v + ({ 1: 'st', 2: 'nd', 3: 'rd' }[v] || 'th')}</option>`).join('')}</select>
+    <select class="qb-when" title="When">${['now', '0', '1', '2', '3', '4', 'L', '5', '6', '7', '8'].map(v => `<option value="${v}">${v === 'now' ? 'Now' : v === 'L' ? 'Lunch' : v + ({ 0: '', 1: 'st', 2: 'nd', 3: 'rd' }[v] ?? 'th')}</option>`).join('')}</select>
     <button type="submit" class="btn primary qb-came">Came in</button>
     <select class="qb-why" title="Why they didn't come in" onchange="this.classList.toggle('ex', !!this.value)">${Object.entries(WHY).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
     <button type="button" class="btn qb-no">Didn't</button>
@@ -2495,13 +2495,13 @@ async function quickLogNames(form, outcome, why = '') {
   const inp = form.querySelector('.qb-name'), msg = form.querySelector('.qb-msg'), when = form.querySelector('.qb-when').value;
   const parts = inp.value.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
   if (!parts.length) { inp.focus(); return; }
-  const at = when === 'now' ? ymdhm(new Date()) : `${ymd(new Date())}T${PER_TIME[when] || '12:00'}`;
+  const atFor = s => when === 'now' ? ymdhm(new Date()) : `${ymd(new Date())}T${perTime(when, studentSchool(s))}`;
   const before = goalN(callsOn(new Date())), done = [], made = [], left = [], notes = [];
   for (const q of parts) {
     const r = findStudent(q);
     if (r.s) {
       if (callsOn(new Date()).some(c => c.student_id === r.s.id && c.outcome === outcome)) { notes.push(`${esc(r.s.name)} is already logged today`); continue; }
-      made.push(await api('POST', 'calls', { student_id: r.s.id, at, method: 'in-person', contact: 'student', outcome, why: outcome === 'no-show' ? why : '', notes: '' }));
+      made.push(await api('POST', 'calls', { student_id: r.s.id, at: atFor(r.s), method: 'in-person', contact: 'student', outcome, why: outcome === 'no-show' ? why : '', notes: '' }));
       done.push(r.s.name);
     } else { left.push(q); if (r.many) notes.push(`"${esc(q)}" could be: ${r.many.map(x => `<button type="button" class="linkbtn qb-pick" data-n="${esc(x.name)}">${esc(x.name)}</button>`).join(', ')}`); else notes.push(`No student matches "${esc(q)}"`); }
   }
@@ -3727,7 +3727,18 @@ async function attSave(list, msg) {
 /* ======================================================================== import a mentor planner (PDF or Excel) */
 // Reads the CD Mentor Planner layout: a roster table (First / Last / ID # / Period / Subject / Room / Teacher ...)
 // and a month calendar where each pulled-out student sits in a green (came in) or red (didn't) cell.
-const PER_TIME = { 1: '08:00', 2: '09:00', 3: '10:00', 4: '11:00', L: '12:00', 5: '12:30', 6: '13:00', 7: '14:00' };
+// Regular-day bell schedules (period start times) from each school's Bell Schedule page on mcs4kids.com
+const BELLS = {
+  hs: { 0: '07:26', 1: '08:30', 2: '09:34', 3: '10:38', 4: '11:42', 5: '12:46', L: '12:46', 6: '13:27', 7: '14:31', 8: '15:35' },        // Davis, Modesto High
+  johansen: { 0: '07:32', 1: '08:30', 2: '09:26', 3: '10:22', 4: '11:18', 5: '12:14', L: '12:14', 6: '13:43', 7: '14:39', 8: '15:35' }, // Hammer Time 12:55
+  jh: { 0: '08:06', 1: '09:00', 2: '09:58', 3: '10:52', 4: '11:46', L: '11:46', 5: '12:25', 6: '13:19', 7: '14:13' }                     // Mark Twain, Roosevelt
+};
+const bellSet = school => { const x = String(school || '').toLowerCase(); return /johansen/.test(x) ? BELLS.johansen : /twain|roosevelt|junior|middle/.test(x) ? BELLS.jh : BELLS.hs; };
+const studentSchool = s => (s && (s.school || (s.mentor && typeof siteOf === 'function' && siteOf(s.mentor)))) || (typeof mySchool === 'function' ? mySchool() : '');
+function perTime(p, school) { const k = String(p == null ? '' : p).trim().toUpperCase().replace(/^P/, '').split(/[&\/-]/)[0]; return bellSet(school)[k] || '12:00'; }
+const OLD_PER = { 1: '08:00', 2: '09:00', 3: '10:00', 4: '11:00', L: '12:00', 5: '12:30', 6: '13:00', 7: '14:00' };   // the times used before, so old pull-outs still match
+const oldAt = (d, p) => `${d}T${OLD_PER[String(p || '').trim().toUpperCase().replace(/^P/, '').split(/[&\/-]/)[0]] || '12:00'}`;
+const PER_TIME = new Proxy({}, { get: (_, k) => typeof k === 'string' ? perTime(k, typeof mySchool === 'function' ? mySchool() : '') : undefined });
 const PL_DATE = /(?:^|\s)(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s|$)/;
 const PL_WEEKDAY = /\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b/g;
 const PL_LABELS = /minimum day|holiday|break|rally|meeting|first day|back to school|open house|end of|finals|out\b|lockdown|fingerprint|5k|night|birthday|closed|no school/i;
@@ -4734,9 +4745,9 @@ async function plannerLiveSync(c, force = false, dry = false) {
   const perDay = new Map(); for (const v of Object.values(now)) { const k = plNorm(v.name) + '|' + v.date; perDay.set(k, (perDay.get(k) || 0) + 1); }
   for (const v of Object.values(now)) {
     const s = have.get(plNorm(v.name)); if (!s) continue;
-    const at = `${v.date}T${PER_TIME[v.period] || '12:00'}`, calls = dayCalls(s, v.date);
-    const same = calls.find(x => x.at === at) || (calls.length === 1 && perDay.get(plNorm(v.name) + '|' + v.date) === 1 ? calls[0] : null);
-    if (same) { if (same.outcome !== v.outcome) { plan.change.push(`${s.name} ${same.at} ${same.outcome} -> ${v.outcome}`); if (!dry) { await api('PUT', 'calls/' + same.id, { ...same, outcome: v.outcome }); changed = true; } } }
+    const at = `${v.date}T${perTime(v.period, studentSchool(s))}`, calls = dayCalls(s, v.date);
+    const same = calls.find(x => x.at === at) || calls.find(x => x.at === oldAt(v.date, v.period)) || (calls.length === 1 && perDay.get(plNorm(v.name) + '|' + v.date) === 1 ? calls[0] : null);
+    if (same) { if (same.at !== at && !dry && !calls.some(x => x !== same && x.at === at)) { await api('PUT', 'calls/' + same.id, { ...same, at }); same.at = at; changed = true; } if (same.outcome !== v.outcome) { plan.change.push(`${s.name} ${same.at} ${same.outcome} -> ${v.outcome}`); if (!dry) { await api('PUT', 'calls/' + same.id, { ...same, outcome: v.outcome }); changed = true; } } }
     else add.push({ name: s.name, at, outcome: v.outcome });
   }
   plan.add = add.map(x => `${x.name} ${x.at} ${x.outcome}`);
@@ -4746,8 +4757,8 @@ async function plannerLiveSync(c, force = false, dry = false) {
     for (const [k, v] of Object.entries(prev)) {
       if (now[k]) continue;
       const s = have.get(plNorm(v.name)); if (!s) continue;
-      const calls = dayCalls(s, v.date), at = `${v.date}T${PER_TIME[v.period] || '12:00'}`;
-      const gone = calls.find(x => x.at === at && x.outcome === v.outcome) || (calls.length === 1 && calls[0].outcome === v.outcome && !Object.values(now).some(n => plNorm(n.name) === plNorm(v.name) && n.date === v.date) ? calls[0] : null);
+      const calls = dayCalls(s, v.date), at = `${v.date}T${perTime(v.period, studentSchool(s))}`;
+      const gone = calls.find(x => (x.at === at || x.at === oldAt(v.date, v.period)) && x.outcome === v.outcome) || (calls.length === 1 && calls[0].outcome === v.outcome && !Object.values(now).some(n => plNorm(n.name) === plNorm(v.name) && n.date === v.date) ? calls[0] : null);
       if (gone) { plan.remove.push(`${s.name} ${gone.at} ${gone.outcome}`); if (!dry) { try { await api('DELETE', 'calls/' + gone.id); changed = true; } catch { /* already gone */ } } }
     }
   }
@@ -5590,7 +5601,7 @@ async function importMentorTab(name, site) {
     const { now, newStu } = liveCheckins(tabs, []);
     const onList = new Set(newStu.map(s => plNorm(s.name)));
     const students = newStu.map(s => ({ name: s.name, mentor: f.name, grade: s.grade || '', idnum: '', period: s.period || '', classes: s.classes || '', room: s.room || '', teacher: s.teacher || '', active: true }));
-    const all = Object.values(now), calls = all.filter(v => onList.has(plNorm(v.name))).map(v => ({ student: v.name, date: v.date, time: PER_TIME[v.period] || '12:00', result: v.outcome === 'reached' ? 'Came in' : "Didn't come in" }));
+    const all = Object.values(now), calls = all.filter(v => onList.has(plNorm(v.name))).map(v => ({ student: v.name, date: v.date, time: perTime(v.period, f.site || f.name && siteOf(f.name)), result: v.outcome === 'reached' ? 'Came in' : "Didn't come in" }));
     if (students.length || calls.length) await syncCall({ action: 'push', name: f.name, merge: true, students, calls });   // adds to what's there, never wipes
     if (typeof syncNow === 'function') syncNow(true);
     return { found: true, site: f.site, tab: f.tab, students: students.length, calls: calls.length, skipped: all.length - calls.length };
