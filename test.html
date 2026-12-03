@@ -4643,6 +4643,24 @@ async function plannerLiveSync(c, force = false, dry = false) {
     if (!dry) store.set(tabKey, JSON.stringify([...want]));
     if (!dry && plan.unshared.length) { await reload(); toast("A shared roster was turned off: those students were taken off this calendar."); }
   }
+  // students marked as mine that aren't on my planner tab but ARE on a roster shared with me are copies of that
+  // mentor's students (Veronica's tab was a copy of Angel's): take the copies off, they come back below as that
+  // mentor's students, and their pull-outs move over to them
+  const carry = [];
+  const myTab = (j.tabs || []).find(t => t.name.trim().toLowerCase() === String(c.name).trim().toLowerCase());
+  if (myTab && Array.isArray(j.names) && j.tabs.length > 1) {
+    const meK = String(c.name).trim().toLowerCase();
+    const mine = new Set(liveCheckins([myTab], []).newStu.map(s => plNorm(s.name)));
+    const shared = new Set(liveCheckins(j.tabs.filter(t => t !== myTab), []).newStu.map(s => plNorm(s.name)));
+    const copies = Mall().students.filter(s => !s.src && String(s.mentor || c.name).trim().toLowerCase() === meK && !mine.has(plNorm(s.name)) && shared.has(plNorm(s.name)));
+    plan.copies = copies.map(s => s.name);
+    if (copies.length && !dry) {
+      const ids = new Set(copies.map(s => s.id));
+      for (const x of Mall().calls.filter(x => ids.has(x.student_id))) carry.push({ name: copies.find(s => s.id === x.student_id).name, at: x.at, outcome: x.outcome, why: x.why || '' });
+      for (const s of copies) { try { await api('DELETE', 'students/' + s.id); changed = true; } catch { /* already gone */ } }
+      await reload();
+    }
+  }
   const { now, newStu, onRoster, rosterInfo } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
   // taken off their roster in the planner Sheet since last time: deleted here, with their pull-outs. Skipped if the read looks broken or too many vanish at once.
   const rosterKey = stateKey + '.roster';
@@ -4675,6 +4693,13 @@ async function plannerLiveSync(c, force = false, dry = false) {
     if (!dry) { try { await api('PUT', 'students/' + s.id, { ...s, ...up }); changed = true; } catch { /* next time */ } }
   }
   if (newStu.length && !dry) { const r = await api('POST', 'students-import', { rows: newStu }); if (r.imported) { changed = true; await reload(); } }
+  if (carry.length && !dry) {   // the copies' pull-outs, now on the shared mentor's students
+    try { const r = await api('POST', 'calls-import', { rows: carry }); if (r.imported) changed = true; } catch { /* best effort */ }
+    await reload();
+    const own = Mall().students.filter(s => !s.src && String(s.mentor || c.name).trim().toLowerCase() === String(c.name).trim().toLowerCase()).length;
+    if (!own && !helpView() && otherMentors().length) setHelp(otherMentors()[0]);   // nothing of my own: show the shared roster
+    toast('Your list was cleaned up: those students are now shown as ' + (otherMentors()[0] || 'the shared mentor') + "'s, with your pull-outs kept.", { duration: 9000 });
+  }
   const have = local(), add = [];
   const dayCalls = (s, d) => Mall().calls.filter(x => x.student_id === s.id && x.at.startsWith(d));
   const perDay = new Map(); for (const v of Object.values(now)) { const k = plNorm(v.name) + '|' + v.date; perDay.set(k, (perDay.get(k) || 0) + 1); }
