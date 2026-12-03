@@ -6494,12 +6494,18 @@ function renderPins() {
   const pins = pinsGet(), all = Mall().students;
   // keep IDs current if one was added to the student later
   pins.forEach(p => { if (!p.id) { const s = all.find(x => x.name.toLowerCase() === p.name.toLowerCase()); if (s && s.idnum) p.id = String(s.idnum).trim(); } });
-  el.innerHTML = `<div class="card"><h4 style="display:flex;justify-content:space-between;align-items:center"><span>Quick IDs</span>${pins.length ? '<button class="linkbtn sm" id="pinClear">Clear</button>' : ''}</h4>
+  el.innerHTML = `<div class="card"><h4 style="display:flex;justify-content:space-between;align-items:center"><span>Quick IDs</span>${pins.length ? `<span class="row" style="gap:8px">${pins.some(p => p.id) ? '<button class="linkbtn sm" id="pinAll">Copy all</button>' : ''}<button class="linkbtn sm" id="pinClear">Clear</button></span>` : ''}</h4>
     <input id="pinQ" placeholder="Find a student" autocomplete="off" style="width:100%"><div id="pinRes"></div>
     <div style="margin-top:4px">${pins.map((p, i) => `<div class="pin-row"><span class="nm" title="${esc(p.name)}${p.mentor ? ' · ' + esc(p.mentor) : ''}">${esc(p.name)}</span>${p.id ? `<span class="id" data-pcopy="${esc(p.id)}" title="Copy">${esc(p.id)}</span>` : '<span class="muted sm">no ID</span>'}<button class="iconbtn sm" data-prm="${i}" title="Remove">✕</button></div>`).join('')}</div></div>`;
   $$('#pins [data-pcopy]').forEach(b => { b.onclick = () => copyId(b.dataset.pcopy); });
   $$('#pins [data-prm]').forEach(b => { b.onclick = () => { const a = pinsGet(); a.splice(+b.dataset.prm, 1); pinsSet(a); renderPins(); }; });
   $('#pinClear') && ($('#pinClear').onclick = () => { pinsSet([]); renderPins(); });
+  $('#pinAll') && ($('#pinAll').onclick = async () => {   // every ID, one per line, top to bottom
+    const ids = pinsGet().map(p => p.id).filter(Boolean);
+    try { await navigator.clipboard.writeText(ids.join('\n')); }
+    catch { const t = document.createElement('textarea'); t.value = ids.join('\n'); document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch { /* nothing else to try */ } t.remove(); }
+    toast(`Copied ${ids.length} ID${ids.length === 1 ? '' : 's'}, one per line`);
+  });
   const q = $('#pinQ'), res = $('#pinRes'); let hits = [], on = 0;
   const show = () => {
     const t = q.value.trim().toLowerCase();
