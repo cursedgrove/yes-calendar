@@ -2359,7 +2359,7 @@ function renderMentor() {
       ${IS_ADMIN && schoolSites().length > 1 ? `<select id="mschool" title="Which school"><option value="">${schoolSites().length > 2 ? 'All schools' : 'Both schools'}</option>${schoolSites().map(x => `<option value="${esc(x)}" ${S.mschool === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
       ${IS_ADMIN ? `<select id="mmentor"><option value="">All mentors</option>${can('own') ? `<option value="__me__" ${ownView() ? 'selected' : ''}>${meLabel()}</option>` : ''}${mentors.filter(m => !sameName(m, adminName())).map(m => `<option value="${esc(m)}" ${S.mmentor === m ? 'selected' : ''}>${esc(mentorLabel(m))}</option>`).join('')}</select>` : ''}
       <span class="spacer"></span>
-      ${TEAMV() ? (can('send') ? '<button class="btn primary" data-mact="send">Send to team</button>' : '') + (can('logins') ? '<button class="btn" data-mact="logins">Logins</button>' : '') + `<button class="btn" data-mact="roster">Roster (${M().students.length})</button>` + (can('logins') || window.YES_ADMIN?.it ? '<button class="btn" data-mact="sheetadd">Add / remove students</button>' : '') + '<button class="btn" data-mact="report">Print report</button>' + (window.YES_ADMIN?.it && !itAsAdmin() ? '<button class="btn" data-mact="ittools">IT tools</button>' : '')
+      ${TEAMV() ? (can('send') ? '<button class="btn primary" data-mact="send">Send to team</button>' : '') + (can('logins') ? '<button class="btn" data-mact="logins">Logins</button>' : '') + `<button class="btn" data-mact="roster">Roster (${M().students.length})</button>` + (can('logins') || window.YES_ADMIN?.it ? '<button class="btn" data-mact="sheetadd">Add / remove students</button><button class="btn" data-mact="share">Shared rosters</button>' : '') + '<button class="btn" data-mact="report">Print report</button>' + (window.YES_ADMIN?.it && !itAsAdmin() ? '<button class="btn" data-mact="ittools">IT tools</button>' : '')
         + `<details class="more-menu"><summary class="btn">More ▾</summary><div class="more-pop">`
         + '<button class="btn" data-mact="coverage">Coverage</button>' + (isDirector() ? '<button class="btn" data-mact="overview">Overview</button>' : '') + (can('sessions') && window.YES_ADMIN?.it ? '<button class="btn" data-mact="attendance">Attendance</button>' : '')
         + '<button class="btn" data-mact="goals">Goals</button><button class="btn" data-mact="csv">Export week</button></div></details>'
@@ -2409,6 +2409,7 @@ function renderMentor() {
     if (a === 'sync') return openSync();
     if (a === 'send') return openSend();
     if (a === 'sheetadd') return openSheetAdd();
+    if (a === 'share') return openShare();
     if (a === 'logins') return can('logins') ? openLogins() : toast("You don't have access to logins. Ask IT.");
     if (a === 'coverage') return openCoverage();
     if (a === 'attendance') return window.YES_ADMIN?.it ? openAttendance() : null;   // attendance import: IT page only
@@ -5332,6 +5333,34 @@ async function delTeamStudents(list) {
   if (typeof reseedTeam === 'function') { try { await reseedTeam(); } catch { /* shows on the next refresh */ } }
   toast(ok ? `Deleted ${ok} student${ok === 1 ? '' : 's'}. ${who}'s calendar drops ${ok === 1 ? 'them' : 'them'} on its next sync.${bad.length ? ' Not deleted: ' + bad.join('; ') : ''}` : 'Nothing deleted. ' + bad.join('; '), { duration: 10000 });
   return ok > 0;
+}
+
+/* ---------- shared rosters: which mentors also see which other mentors' students ("My students + Angel's") ---------- */
+async function openShare() {
+  if (!syncOn()) return toast('Sign in first so this can reach the team.');
+  let tabs = [], share = {};
+  try { [tabs, share] = await Promise.all([syncCall({ action: 'planner-tab-list' }).then(r => r.tabs || []), syncCall({ action: 'roster-share-get' }).then(r => r.share || {})]); }
+  catch (e) { return toast(/Unknown action/.test(e.message) ? 'The team script needs updating first (v45).' : e.message); }
+  const names = [...new Set(tabs.map(t => t.name))];
+  if (names.length < 2) return toast('Need at least two mentors with planner tabs.');
+  const row = n => { const mine = (share[n.toLowerCase()] || []).map(x => x.toLowerCase()); return `<tr data-sn="${esc(n)}"><td style="white-space:nowrap;padding-right:10px"><b>${esc(n)}</b></td><td><div class="row" style="gap:10px;flex-wrap:wrap">${names.filter(o => o !== n).map(o => `<label class="row" style="gap:3px"><input type="checkbox" data-so="${esc(o)}" ${mine.includes(o.toLowerCase()) ? 'checked' : ''}>${esc(o)}</label>`).join('')}</div></td></tr>`; };
+  openModal(`<div class="m-head"><h2>Shared rosters</h2><button class="iconbtn" data-x>✕</button></div>
+  <div class="m-body"><div class="muted sm">Each mentor also sees the students of the mentors checked next to them, with a "My students + ___'s" switch.</div>
+    <table style="width:100%;margin-top:8px;border-collapse:collapse"><tbody>${names.map(row).join('')}</tbody></table><div id="sh_msg" class="sm"></div></div>
+  <div class="m-foot"><button class="btn" data-x>Cancel</button><button class="btn primary" id="sh_save">Save</button></div>`, 'lg');
+  $$('#modal [data-x]').forEach(b => { b.onclick = () => closeModal(); });
+  $('#sh_save').onclick = async () => {
+    const b = $('#sh_save'); b.disabled = true; $('#sh_msg').textContent = 'Saving...';
+    try {
+      for (const tr of $$('#modal [data-sn]')) {
+        const n = tr.dataset.sn, sees = $$('[data-so]', tr).filter(c => c.checked).map(c => c.dataset.so);
+        const was = (share[n.toLowerCase()] || []).map(x => x.toLowerCase()).sort().join('|');
+        if (sees.map(x => x.toLowerCase()).sort().join('|') === was) continue;
+        const r = await syncCall({ action: 'roster-share-set', name: n, sees }); if (r.error) throw new Error(r.error);
+      }
+      closeModal(); toast('Saved. Their calendars pick it up within a minute or two.');
+    } catch (e) { b.disabled = false; $('#sh_msg').innerHTML = `<span style="color:var(--red)">${esc(e.message)}</span>`; }
+  };
 }
 
 /* ---------- admin adds a student to a mentor's roster on their planner tab (the planner Sheet stays the one list) ---------- */
