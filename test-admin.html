@@ -2536,7 +2536,9 @@ function celebrate(before) {
   if (st.weeklyGoal && wN === +st.weeklyGoal && after > before) toast(`Weekly goal reached (${wN} this week)`, { duration: 8000 });
 }
 async function deleteCall(cid) {
-  const c = clone(M().calls.find(x => x.id === cid));
+  const found = Mall().calls.find(x => x.id === cid);
+  if (!found) { closeModal(); render(); return; }   // already deleted (a second click, or an old popup still open)
+  const c = clone(found);
   await api('DELETE', 'calls/' + cid); await reload();
   toast('Pull-out deleted', { undo: async () => { await api('POST', 'calls', c); reload(); } });
 }
