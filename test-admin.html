@@ -3403,12 +3403,29 @@ async function openOverview(tab) {
   $$('#modal [data-ovt]').forEach(b => { b.onclick = () => { OV.tab = b.dataset.ovt; $$('#modal [data-ovt]').forEach(x => x.classList.toggle('on', x === b)); ovShow(); }; });
   ovShow();
 }
+// admins / activity / goals data. Shown right away from the last copy this computer saw, then refreshed in the background
+const OV_KEY = () => 'yes.dirov.' + LS_KEY;
+let OV_BG = null;
+function ovFetch() {
+  if (!OV_BG) OV_BG = syncCall({ action: 'dir-overview' }).then(j => { OV.data = j; OV.at = Date.now(); try { store.set(OV_KEY(), JSON.stringify(j)); } catch { /* full */ } return j; }).finally(() => { OV_BG = null; });
+  return OV_BG;
+}
 async function ovData(fresh) {
   if (OV.data && !fresh && Date.now() - OV.at < 60000) return OV.data;
-  const j = await syncCall({ action: 'dir-overview' }); OV.data = j; OV.at = Date.now(); return j;
+  if (!fresh && !OV.data && !OV.noStale) {
+    let st = null; try { st = JSON.parse(store.get(OV_KEY()) || 'null'); } catch { st = null; }
+    if (st && st.ok) {
+      OV.data = st; OV.at = Date.now() - 50000;   // good for a few seconds while the fresh copy loads
+      ovFetch().then(() => { if ($('#ov_body') && ['activity', 'progress'].includes(OV.tab)) ovShow(); }).catch(() => {});
+      return st;
+    }
+  }
+  OV.noStale = false;
+  return ovFetch();
 }
 function ovShow() {
   const el = $('#ov_body'); if (!el) return;
+  if (!OV.data && !OV_BG) ovFetch().catch(() => {});   // warm it up so Admins / Activity open fast
   el.dataset.tab = OV.tab;
   ({ progress: ovProgress, admins: ovAdmins, goals: ovGoals, schools: ovSchools, activity: ovActivity })[OV.tab](el);
 }
@@ -3495,7 +3512,7 @@ async function ovAdmins(el) {
         ${mine.length ? `<div class="ov-recent">${mine.slice(0, 3).map(x => `<div><span class="muted sm">${esc(x.at)}</span> ${esc(x.what)}: ${esc(x.detail)}</div>`).join('')}</div>` : ''}
         <button class="linkbtn sm" data-ovwho="${esc(a.name)}">All of ${esc(a.name.split(' ')[0])}'s activity →</button></div>`;
     }).join('')}</div>`;
-  const redo = () => { OV.data = null; ovAdmins(el); };
+  const redo = () => { (OV.data = null, OV.noStale = true); ovAdmins(el); };
   const call = async (body, msg) => { try { await syncCall(body); toast(msg); redo(); } catch (e) { toast(e.message); } };
   $('#ov_mpost').onclick = () => { const text = $('#ov_mt').value.trim(); if (!text) return toast('Type the message'); const to = $$('#ov_body [data-mto]:checked').map(x => x.dataset.mto); if (!to.length) return toast('Pick who gets it'); call({ action: 'dir-msg-set', text, to: to.length === others.length ? 'all' : to }, 'Posted. Admins see it within about 30 seconds.'); };
   if ($('#ov_mclear')) $('#ov_mclear').onclick = () => call({ action: 'dir-msg-set', text: '' }, 'Message taken down.');
@@ -3524,7 +3541,7 @@ async function ovGoals(el) {
   $('#ovg_5').onclick = () => { $$('#ov_body [data-ovg]').forEach(tr => { const v = +tr.querySelector('[data-gd]').value; if (v) tr.querySelector('[data-gw]').value = v * 5; }); };
   $('#ovg_save').onclick = async () => {
     const goals = {}; $$('#ov_body [data-ovg]').forEach(tr => { const dd = +tr.querySelector('[data-gd]').value || 0, ww = +tr.querySelector('[data-gw]').value || 0; if (dd || ww) goals[tr.dataset.ovg] = { d: dd, w: ww }; });
-    try { const j = await syncCall({ action: 'dir-goals-set', goals }); setGoals(j.goals); OV.data = null; toast('Goals saved.'); render(); ovGoals(el); } catch (e) { toast(e.message); }
+    try { const j = await syncCall({ action: 'dir-goals-set', goals }); setGoals(j.goals); (OV.data = null, OV.noStale = true); toast('Goals saved.'); render(); ovGoals(el); } catch (e) { toast(e.message); }
   };
 }
 /* a message the director posted: a bar at the top of the admin's calendar until they press Got it */
@@ -3550,7 +3567,7 @@ async function ovActivity(el) {
     ${list.length ? `<div style="overflow-x:auto"><table class="team-tbl"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th></tr></thead><tbody>${list.slice(0, 400).map(x => `<tr><td class="muted" style="white-space:nowrap">${esc(x.at)}</td><td>${esc(x.who)}</td><td>${esc(x.what)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nothing yet. Changes admins make from now on show up here.</p>'}`;
   $('#ov_who').onchange = e => { OV.who = e.target.value; ovActivity(el); };
   $('#ov_what').onchange = e => { OV.what = e.target.value; ovActivity(el); };
-  $('#ov_ref').onclick = async () => { OV.data = null; ovActivity(el); };
+  $('#ov_ref').onclick = async () => { (OV.data = null, OV.noStale = true); ovActivity(el); };
   $('#ov_acsv').onclick = () => downloadText(`admin-activity-${ymd(new Date())}.csv`, [['When', 'Who', 'What', 'Details'], ...list.map(x => [x.at, x.who, x.what, x.detail])].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
 }
 
@@ -3570,7 +3587,7 @@ async function ovSchools(el, note = '') {
     <div class="row" style="gap:8px;flex-wrap:wrap"><input id="sc_site" placeholder="Short name (ex: Enochs)" style="width:180px"><input id="sc_full" placeholder="Full name (ex: Enochs High School)" style="flex:1;min-width:220px"><button class="btn primary" id="sc_add">Add school</button></div>
     <div class="muted sm" style="margin-top:6px">Mentors show up once their tab is named "Name - School".${r.error ? ` <span style="color:var(--red)">${esc(r.error)}</span>` : ''}</div>`;
   const save = async (site, full, remove, msg) => {
-    try { const j = await syncCall({ action: 'school-save', site, full, remove }); if (j.error) throw new Error(j.error); OV.data = null; if (typeof syncNow === 'function') syncNow(true); ovSchools(el, `<p style="color:var(--green);margin-top:0">${esc(msg)}</p>`); } catch (e) { toast(e.message); }
+    try { const j = await syncCall({ action: 'school-save', site, full, remove }); if (j.error) throw new Error(j.error); (OV.data = null, OV.noStale = true); if (typeof syncNow === 'function') syncNow(true); ovSchools(el, `<p style="color:var(--green);margin-top:0">${esc(msg)}</p>`); } catch (e) { toast(e.message); }
   };
   $$('#ov_body [data-sch]').forEach(tr => {
     const k = tr.dataset.sch;
