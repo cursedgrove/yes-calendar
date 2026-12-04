@@ -930,9 +930,20 @@ html,body{max-width:100%;overflow-x:hidden}
 .sidebar .search{margin:8px 0 4px}
 .sidebar .search input{width:100%;box-sizing:border-box}
 .sidebar .search-results{left:0;right:auto;width:100%;box-sizing:border-box}
-.qb-why{background:#c92a2a;color:#fff;border-color:#c92a2a;font-weight:600}
-.qb-why.ex{background:var(--peach);border-color:var(--peach);color:#222}
-.qb-why option{background:var(--base);color:var(--text)}
+.qbar .qb-came,.qbar .qb-no{font-weight:600;justify-content:center}
+.qb-nowrap{position:relative;display:flex}
+.qbar .qb-no{background:#c92a2a;border-color:#c92a2a;color:#fff;width:100%;gap:6px}
+.qbar .qb-no:hover{filter:brightness(1.08)}
+.qb-caret{font-size:11px;opacity:.85}
+.qb-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:60;min-width:100%;display:flex;flex-direction:column;background:var(--base);border:1px solid var(--s0);border-radius:10px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.qb-menu[hidden]{display:none}
+.qb-menu button{background:none;border:0;color:var(--text);text-align:left;padding:7px 10px;border-radius:7px;font:inherit;cursor:pointer;white-space:nowrap}
+.qb-menu button:hover,.qb-menu button:focus-visible{background:var(--s0)}
+.qb-menu .qb-def{color:#c92a2a;font-weight:600}
+.qbar-sm{display:grid;grid-template-columns:72px 1fr;gap:6px;align-items:stretch}
+.qbar-sm .qb-name,.qbar-sm .qb-nowrap,.qbar-sm .qb-msg{grid-column:1 / -1}
+.qbar-sm .qb-when{width:100%}
+.qbar-sm .btn{padding:6px 8px;min-height:34px}
 .sh-grid{border-collapse:collapse}.sh-grid th,.sh-grid td{padding:4px 6px;text-align:center;font-size:12.5px}.sh-grid thead th{font-weight:600;white-space:nowrap}.sh-grid tbody tr:nth-child(odd){background:var(--s0)}.sh-grid td.sh-self{color:var(--sub);opacity:.5}
 </style>
 </head>
@@ -2474,8 +2485,8 @@ function quickBar(id, compact) {
     <datalist id="qbl_${id}">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <select class="qb-when" title="When">${['now', '0', '1', '2', '3', '4', 'L', '5', '6', '7', '8'].map(v => `<option value="${v}">${v === 'now' ? 'Now' : v === 'L' ? 'Lunch' : v + ({ 0: '', 1: 'st', 2: 'nd', 3: 'rd' }[v] ?? 'th')}</option>`).join('')}</select>
     <button type="submit" class="btn primary qb-came">Came in</button>
-    <select class="qb-why" title="Why they didn't come in" onchange="this.classList.toggle('ex', !!this.value)">${Object.entries(WHY).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
-    <button type="button" class="btn qb-no">Didn't</button>
+    <div class="qb-nowrap"><button type="button" class="btn qb-no" aria-haspopup="menu" title="Pick why they didn't come in">Didn't come in <span class="qb-caret">▾</span></button>
+      <div class="qb-menu" role="menu" hidden>${Object.entries(WHY).map(([k, l]) => `<button type="button" role="menuitem" data-why="${k}" class="${k ? '' : 'qb-def'}">${l}</button>`).join('')}</div></div>
     <div class="qb-msg muted sm"></div>
   </form>`;
 }
@@ -2517,10 +2528,14 @@ async function quickLogNames(form, outcome, why = '') {
   f2.querySelector('.qb-msg').innerHTML = notes.join('<br>');
   f2.querySelector('.qb-name').focus();
 }
+document.addEventListener('click', e => { if (!e.target.closest('.qb-nowrap')) document.querySelectorAll('.qb-menu:not([hidden])').forEach(x => x.hidden = true); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.qb-menu:not([hidden])').forEach(x => x.hidden = true); });
 document.addEventListener('submit', e => { const f = e.target.closest('[data-qbar]'); if (!f) return; e.preventDefault(); quickLogNames(f, 'reached'); });
 document.addEventListener('click', e => {
   const f = e.target.closest('[data-qbar]'); if (!f) return;
-  if (e.target.closest('.qb-no')) { e.preventDefault(); quickLogNames(f, 'no-show', f.querySelector('.qb-why')?.value || ''); }
+  const why = e.target.closest('[data-why]');
+  if (why) { e.preventDefault(); why.parentElement.hidden = true; quickLogNames(f, 'no-show', why.dataset.why); return; }
+  if (e.target.closest('.qb-no')) { e.preventDefault(); const mn = f.querySelector('.qb-menu'); document.querySelectorAll('.qb-menu').forEach(x => x !== mn && (x.hidden = true)); mn.hidden = !mn.hidden; return; }
   const sw = e.target.closest('.qb-swap'); if (sw) { const c = M().calls.find(x => x.id === +sw.dataset.cid); if (c) openSwap(c); return; }
   const pick = e.target.closest('.qb-pick');
   if (pick) { const inp = f.querySelector('.qb-name'); const rest = inp.value ? inp.value.split(',').map(x => x.trim()).filter(Boolean) : []; inp.value = [pick.dataset.n, ...rest.slice(1)].join(', '); f.querySelector('.qb-msg').innerHTML = ''; inp.focus(); }
