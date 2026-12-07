@@ -4706,6 +4706,24 @@ async function plannerLiveSync(c, force = false, dry = false) {
       await reload();
     }
   }
+  // a calendar full of someone else's students (a shared computer, a copied roster: Mariana's had 93 of Victor's):
+  // more strangers than real students, never pulled out here, on no roster I can see: take them off
+  if (myTab) {
+    const meK = String(c.name).trim().toLowerCase();
+    const mineR = new Set(liveCheckins([myTab], []).newStu.map(s => plNorm(s.name)));
+    const sharedR = new Set(liveCheckins((j.tabs || []).filter(t => t !== myTab), []).newStu.map(s => plNorm(s.name)));
+    const strays = Mall().students.filter(s => !s.src && String(s.mentor || c.name).trim().toLowerCase() === meK && !mineR.has(plNorm(s.name)) && !sharedR.has(plNorm(s.name)));
+    if (mineR.size >= 5 && strays.length >= 10 && strays.length > mineR.size) {
+      const used = new Set(Mall().calls.map(x => x.student_id));
+      const drop = strays.filter(s => !used.has(s.id));
+      plan.strays = drop.map(s => s.name);
+      if (drop.length && !dry) {
+        for (const s of drop) { try { await api('DELETE', 'students/' + s.id); changed = true; } catch { /* already gone */ } }
+        await reload();
+        console.warn('planner roster: took off ' + drop.length + " students that aren't on this mentor's planner tab", plan.strays);
+      }
+    }
+  }
   const { now, newStu, onRoster, rosterInfo } = liveCheckins(j.tabs, [...local().values()].map(s => s.name), new Map([...local().values()].map(s => [plNorm(s.name), s.mentor || c.name])));
   // taken off their roster in the planner Sheet since last time: deleted here, with their pull-outs. Skipped if the read looks broken or too many vanish at once.
   const rosterKey = stateKey + '.roster';
