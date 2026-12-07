@@ -5093,10 +5093,10 @@ function canReceive(n) {
 }
 const annKeyOf = a => [String(a.title || '').trim().toLowerCase().replace(/\s+/g, ' '), a.date || '', a.time || ''].join('|');
 const annToText = to => to === 'all' ? 'Everyone' : (to || []).join(', ');
-async function openSend(edit) {
+async function openSend(edit, draft) {
   if (!syncOn()) return toast('Sign in with the admin code first so this can reach the team.');
   try { SY.users = (await syncCall({ action: 'user-list' })).users || []; } catch { /* still let them send */ }
-  const names = teamNames(), a = edit || { kind: 'reminder', date: ymd(new Date()), time: '', end: '', notes: '', to: 'all', title: '' };
+  const names = teamNames(), a = edit || draft || { kind: 'reminder', date: ymd(new Date()), time: '', end: '', notes: '', to: 'all', title: '' };
   const list = (SY.ann || []).slice().sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
   openModal(`<div class="m-head"><h2>${edit ? 'Change what you sent' : 'Send to the team'}</h2><button class="iconbtn" data-x>✕</button></div>
   <div class="m-body">
@@ -7256,7 +7256,7 @@ function openEditor({ occ = null, start = null, end = null, allDay = false, pres
     <label class="row" style="gap:8px"><input type="checkbox" id="e_star" ${f.starred ? 'checked' : ''}> Show countdown in sidebar</label>
     <div class="err" id="e_err"></div>
   </div>
-  <div class="m-foot">${ev ? '<button class="btn danger left" data-del>Delete</button>' : '<span class="left muted sm">Tip: Ctrl+Enter saves</span>'}<button class="btn" data-x>Cancel</button><button class="btn primary" data-save>Save</button></div>`, 'lg');
+  <div class="m-foot">${ev ? '<button class="btn danger left" data-del>Delete</button>' : '<span class="left muted sm">Tip: Ctrl+Enter saves</span>'}${typeof IS_ADMIN !== 'undefined' && IS_ADMIN && typeof openSend === 'function' && (typeof can !== 'function' || can('send')) ? '<button class="btn" data-teamsend title="Put this on mentors\' calendars">Send to team</button>' : ''}<button class="btn" data-x>Cancel</button><button class="btn primary" data-save>Save</button></div>`, 'lg');
 
   const m = $('#modal');
   $('#e_freq').value = freqSel || '';
@@ -7303,6 +7303,12 @@ function openEditor({ occ = null, start = null, end = null, allDay = false, pres
   };
   $('#e_sd').onchange = onStartChange; $('#e_st').onchange = onStartChange;
   $('#e_allday').onchange = syncAllDay;
+  $('#modal [data-teamsend]') && ($('#modal [data-teamsend]').onclick = () => {   // send this event to mentors' calendars
+    const a = $('#e_allday').checked, d = $('#e_sd').value;
+    if (!$('#e_title').value.trim()) { toast('Give it a title first.'); return $('#e_title').focus(); }
+    const draft = { kind: 'event', title: $('#e_title').value.trim(), date: d, time: a ? '' : $('#e_st').value, end: a ? '' : $('#e_et').value, notes: $('#e_desc').value.trim(), to: 'all' };
+    closeModal(); openSend(null, draft);
+  });
   $('#e_freq').onchange = syncRec; $('#e_endmode').onchange = syncRec;
   $('#e_wd').onclick = e => { const b = e.target.closest('[data-wd]'); if (b) b.classList.toggle('on'); };
   $('#e_colors').onclick = e => { const s = e.target.closest('[data-col]'); if (s) { color = s.dataset.col; drawColors(); } };
