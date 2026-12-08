@@ -1504,7 +1504,8 @@ async function api(method, path, body = {}) {
     const M = DB.mentor;
     if (method === 'POST' && !id) { const c = { id: nid(), ...cleanCall(body), created: nowStamp() }; M.calls.push(c); saveDB(); return out(c); }
     const i = M.calls.findIndex(x => x.id === +id);
-    if (i < 0) throw new Error('Contact not found');
+    if (i < 0 && method === 'DELETE') return { ok: true };   // already gone (a second click, or the sync got there first)
+    if (i < 0) throw new Error('That pull-out was already deleted');
     if (method === 'PUT') { M.calls[i] = { ...M.calls[i], ...cleanCall(body, M.calls[i]) }; saveDB(); return out(M.calls[i]); }
     if (method === 'DELETE') { M.calls.splice(i, 1); saveDB(); return { ok: true }; }
   }
@@ -3769,9 +3770,13 @@ const BELLS = {
 };
 const bellSet = school => { const x = String(school || '').toLowerCase(); return /johansen/.test(x) ? BELLS.johansen : /twain|roosevelt|junior|middle/.test(x) ? BELLS.jh : BELLS.hs; };
 const studentSchool = s => (s && (s.school || (s.mentor && typeof siteOf === 'function' && siteOf(s.mentor)))) || (typeof mySchool === 'function' ? mySchool() : '');
-function perTime(p, school) { const k = String(p == null ? '' : p).trim().toUpperCase().replace(/^P/, '').split(/[&\/-]/)[0]; return bellSet(school)[k] || '12:00'; }
+// "P2", "2", "P1&2", "2nd", "P2 Math" -> "2"; "Lunch" -> "L"
+function perKey(p) { const m = String(p == null ? '' : p).trim().toUpperCase().match(/^(?:P(?:ER(?:IOD)?)?\.?\s*)?([0-8]|L)/); return m ? m[1] : ''; }
+function perTime(p, school) { return bellSet(school)[perKey(p)] || '12:00'; }
+// every time a pull-out for this period could have been saved at (any school's bells, the old guesses, the noon fallback)
+function perAlts(p) { const k = perKey(p); return new Set([...Object.values(BELLS).map(b => b[k]), OLD_PER[k], '12:00'].filter(Boolean)); }
 const OLD_PER = { 1: '08:00', 2: '09:00', 3: '10:00', 4: '11:00', L: '12:00', 5: '12:30', 6: '13:00', 7: '14:00' };   // the times used before, so old pull-outs still match
-const oldAt = (d, p) => `${d}T${OLD_PER[String(p || '').trim().toUpperCase().replace(/^P/, '').split(/[&\/-]/)[0]] || '12:00'}`;
+const oldAt = (d, p) => `${d}T${OLD_PER[perKey(p)] || '12:00'}`;
 const PER_TIME = new Proxy({}, { get: (_, k) => typeof k === 'string' ? perTime(k, typeof mySchool === 'function' ? mySchool() : '') : undefined });
 const PL_DATE = /(?:^|\s)(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s|$)/;
 const PL_WEEKDAY = /\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b/g;
@@ -4313,12 +4318,12 @@ function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose
         const rs = roster.find(x => plNorm(x.name) === plNorm(ck.name)); if (!rs) continue;
         const nm = localNames.find(x => plNorm(x) === plNorm(rs.name)) || rs.name;
         if (!localNames.some(x => plNorm(x) === plNorm(rs.name)) && !newStu.some(x => plNorm(x.name) === plNorm(rs.name))) newStu.push({ ...rs, mentor: rs.mentor });
-        now[[plNorm(nm), ck.date, ck.period || ''].join('|')] = { name: nm, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: true };
+        now[[plNorm(nm), ck.date, ck.period || ''].join('|')] = { name: nm, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: true, site: tab.site || '' };
         continue;
       }
       const isNew = newStu.some(x => plNorm(x.name) === plNorm(ck.name));   // a brand-new roster student keeps their own name, not a look-alike's
       const name = rosterLocal.get(plNorm(ck.name)) || (isNew ? ck.name : toLocal(ck.name)) || ck.name;
-      now[[plNorm(name), ck.date, ck.period || ''].join('|')] = { name, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: isNew || [...rosterLocal.values()].includes(name) };
+      now[[plNorm(name), ck.date, ck.period || ''].join('|')] = { name, date: ck.date, period: ck.period || '', outcome: ck.outcome, site: tab.site || '', roster: isNew || [...rosterLocal.values()].includes(name) };
     }
   }
   // one name read as two people ("Juan Diego Guzman 3rd" -> Diego Guzman and Juan Diego Lopez): same day and period, a shared word: keep the one on the roster
@@ -4638,7 +4643,7 @@ async function mentorSync(c) {
       const lx = lC.get(k); if (!lx || !(k in bCv) || bCv[k] == null) continue;
       if (RES(rx.result) !== bCv[k] && RES(lx.result) === bCv[k]) {
         const call = Mall().calls.find(cl => { const st = stuAny(cl.student_id); return st && ckey(st.name, cl.at.slice(0, 10), cl.at.slice(11, 16)) === k; });
-        if (call) { await api('PUT', 'calls/' + call.id, { ...call, outcome: RES(rx.result) }); changed = true; }
+        if (call) { try { await api('PUT', 'calls/' + call.id, { ...call, outcome: RES(rx.result) }); changed = true; } catch { /* deleted meanwhile */ } }
       }
     }
     for (const [k, rx] of rS) {
@@ -4797,9 +4802,16 @@ async function plannerLiveSync(c, force = false, dry = false) {
   const perDay = new Map(); for (const v of Object.values(now)) { const k = plNorm(v.name) + '|' + v.date; perDay.set(k, (perDay.get(k) || 0) + 1); }
   for (const v of Object.values(now)) {
     const s = have.get(plNorm(v.name)); if (!s) continue;
-    const at = `${v.date}T${perTime(v.period, studentSchool(s))}`, calls = dayCalls(s, v.date);
-    const same = calls.find(x => x.at === at) || calls.find(x => x.at === oldAt(v.date, v.period)) || (calls.length === 1 && perDay.get(plNorm(v.name) + '|' + v.date) === 1 ? calls[0] : null);
-    if (same) { if (same.at !== at && !dry && !calls.some(x => x !== same && x.at === at)) { await api('PUT', 'calls/' + same.id, { ...same, at }); same.at = at; changed = true; } if (same.outcome !== v.outcome) { plan.change.push(`${s.name} ${same.at} ${same.outcome} -> ${v.outcome}`); if (!dry) { await api('PUT', 'calls/' + same.id, { ...same, outcome: v.outcome }); changed = true; } } }
+    const at = `${v.date}T${perTime(v.period, v.site || studentSchool(s))}`, calls = dayCalls(s, v.date), alts = perAlts(v.period);
+    const same = calls.find(x => x.at === at) || calls.find(x => x.at === oldAt(v.date, v.period)) || calls.find(x => alts.has(x.at.slice(11, 16)) && x.outcome === v.outcome) || (calls.length === 1 && perDay.get(plNorm(v.name) + '|' + v.date) === 1 ? calls[0] : null);
+    // one pull-out on the planner that day, several here at that period's possible times (saved on computers that guessed the school differently): keep one
+    if (same && !dry && perDay.get(plNorm(v.name) + '|' + v.date) === 1) {
+      for (const x of calls) if (x !== same && x.outcome === same.outcome && alts.has(x.at.slice(11, 16))) { try { await api('DELETE', 'calls/' + x.id); plan.remove.push(`${s.name} ${x.at} duplicate`); changed = true; } catch { /* gone */ } }
+    }
+    if (same) {   // a pull-out that's gone by now (deleted on this screen a moment ago) is skipped, not a sync error
+      if (same.at !== at && !dry && !calls.some(x => x !== same && x.at === at)) { try { await api('PUT', 'calls/' + same.id, { ...same, at }); same.at = at; changed = true; } catch { /* deleted meanwhile */ } }
+      if (same.outcome !== v.outcome) { plan.change.push(`${s.name} ${same.at} ${same.outcome} -> ${v.outcome}`); if (!dry) { try { await api('PUT', 'calls/' + same.id, { ...same, outcome: v.outcome }); changed = true; } catch { /* deleted meanwhile */ } } }
+    }
     else add.push({ name: s.name, at, outcome: v.outcome });
   }
   plan.add = add.map(x => `${x.name} ${x.at} ${x.outcome}`);
@@ -4809,8 +4821,8 @@ async function plannerLiveSync(c, force = false, dry = false) {
     for (const [k, v] of Object.entries(prev)) {
       if (now[k]) continue;
       const s = have.get(plNorm(v.name)); if (!s) continue;
-      const calls = dayCalls(s, v.date), at = `${v.date}T${perTime(v.period, studentSchool(s))}`;
-      const gone = calls.find(x => (x.at === at || x.at === oldAt(v.date, v.period)) && x.outcome === v.outcome) || (calls.length === 1 && calls[0].outcome === v.outcome && !Object.values(now).some(n => plNorm(n.name) === plNorm(v.name) && n.date === v.date) ? calls[0] : null);
+      const calls = dayCalls(s, v.date), at = `${v.date}T${perTime(v.period, v.site || studentSchool(s))}`, alts = perAlts(v.period);
+      const gone = calls.find(x => (x.at === at || x.at === oldAt(v.date, v.period)) && x.outcome === v.outcome) || calls.find(x => alts.has(x.at.slice(11, 16)) && x.outcome === v.outcome) || (calls.length === 1 && calls[0].outcome === v.outcome && !Object.values(now).some(n => plNorm(n.name) === plNorm(v.name) && n.date === v.date) ? calls[0] : null);
       if (gone) { plan.remove.push(`${s.name} ${gone.at} ${gone.outcome}`); if (!dry) { try { await api('DELETE', 'calls/' + gone.id); changed = true; } catch { /* already gone */ } } }
     }
   }
