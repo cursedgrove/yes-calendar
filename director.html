@@ -6010,7 +6010,53 @@ function itMentorsTab(el) {
         <td>${g ? '✓ ' + esc(g) : '<span class="muted">not connected</span>'}</td>
         <td>${u ? u.devices : '<span class="muted">no login</span>'}</td>
         <td>${e ? `<span class="sm" title="${esc(e.message)}">${esc(e.when)} · ${esc(e.where)}: ${esc(e.message.slice(0, 50))}</span>` : '<span class="muted">none</span>'}</td></tr>`; }).join('')}</tbody></table>
-    <div class="muted sm" style="margin-top:6px">Orange = their calendar hasn't been open in a day.</div>`;
+    <div class="muted sm" style="margin-top:6px">Orange = their calendar hasn't been open in a day.</div>
+    <div class="it-chk" id="it_ros" style="margin-top:12px"><h4>Rosters that don't match the planner Sheet</h4>
+      <p class="muted sm" style="margin:0 0 6px">Finds students on a mentor's calendar who aren't on their planner tab or a roster shared with them (like someone else's students from a shared computer), and takes them off now, without waiting for that mentor to open their calendar.</p>
+      <button class="btn" id="it_ros_go">Check rosters</button><div id="it_ros_out" style="margin-top:8px"></div></div>`;
+  $('#it_ros_go').onclick = () => itRosterCheck($('#it_ros_out'), $('#it_ros_go'));
+}
+// IT → Mentors: students on a mentor's calendar (the team Sheet) who aren't on their planner tab or a shared roster
+async function itRosterCheck(out, btn) {
+  if (!syncOn()) return toast('Sign in first so this can reach the team.');
+  btn.disabled = true; out.innerHTML = '<span class="muted sm">Reading every planner tab...</span>';
+  const res = [];
+  try {
+    const mentors = [...new Set(Mall().students.map(s => s.src || s.mentor).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const used = new Set(Mall().calls.map(x => x.student_id));
+    for (const m of mentors) {
+      const j = await syncCall({ action: 'planner-live', name: m });
+      const myTab = (j.tabs || []).find(t => t.name.trim().toLowerCase() === m.trim().toLowerCase());
+      if (!myTab) continue;   // no planner tab: nothing to compare with
+      const mine = new Set(liveCheckins([myTab], []).newStu.map(s => plNorm(s.name)));
+      const shared = new Set(liveCheckins((j.tabs || []).filter(t => t !== myTab), []).newStu.map(s => plNorm(s.name)));
+      if (mine.size < 3) continue;   // an empty or broken tab would make everyone look wrong
+      const own = Mall().students.filter(s => (s.src || s.mentor) === m);
+      const strays = own.filter(s => !mine.has(plNorm(s.name)) && !shared.has(plNorm(s.name)));
+      if (strays.length) res.push({ m, own: own.length, roster: mine.size, strays, drop: strays.filter(s => !used.has(s.id)) });
+    }
+  } catch (e) { btn.disabled = false; out.innerHTML = `<p style="color:var(--red)">${esc(e.message)}</p>`; return; }
+  btn.disabled = false;
+  if (!out.isConnected) return;
+  if (!res.length) { out.innerHTML = '<span style="color:var(--green)">✓ Every roster matches its planner tab.</span>'; return; }
+  out.innerHTML = `<table class="team-tbl"><thead><tr><th>Mentor</th><th>On calendar</th><th>On planner tab</th><th>Not on it</th><th></th></tr></thead><tbody>${res.map((r, i) => `<tr>
+      <td><b>${esc(r.m)}</b></td><td>${r.own}</td><td>${r.roster}</td>
+      <td><details><summary>${r.strays.length} student${r.strays.length === 1 ? '' : 's'}${r.strays.length - r.drop.length ? ` <span class="muted sm">(${r.strays.length - r.drop.length} with pull-outs, kept)</span>` : ''}</summary><div class="sm" style="max-height:160px;overflow:auto">${r.strays.map(s => esc(s.name) + (used.has(s.id) ? ' <span class="muted">· has pull-outs</span>' : '')).join('<br>')}</div></details></td>
+      <td>${r.drop.length ? `<button class="btn sm danger" data-ros="${i}">Remove ${r.drop.length}</button>` : ''}</td></tr>`).join('')}</tbody></table>
+    <div class="muted sm" style="margin-top:4px">Students with pull-outs logged are never removed here. Fix those by hand.</div>`;
+  out.querySelectorAll('[data-ros]').forEach(b => { b.onclick = async () => {
+    const r = res[+b.dataset.ros];
+    if (!confirm(`Take ${r.drop.length} students off ${r.m}'s calendar?\n\nThey aren't on ${r.m}'s planner tab and have no pull-outs. They come off the team Sheet now, and off ${r.m}'s calendar the next time it opens. Other mentors' own copies of these students aren't touched.`)) return;
+    b.disabled = true; let ok = 0; const bad = [];
+    for (const s of r.drop) {
+      b.textContent = `Removing ${ok + bad.length + 1} of ${r.drop.length}...`;
+      try { const x = await syncCall({ action: 'admin-student-del', mentor: r.m, student: s.name }); if (x.error) throw new Error(x.error); ok++; }
+      catch (e) { bad.push(s.name + ': ' + e.message); }
+    }
+    if (typeof reseedTeam === 'function') { try { await reseedTeam(); } catch { /* shows on the next refresh */ } }
+    toast(`Removed ${ok} from ${r.m}'s calendar.${bad.length ? ' Not removed: ' + bad.slice(0, 3).join('; ') : ''}`, { duration: 10000 });
+    itRosterCheck(out, btn);
+  }; });
 }
 // IT → Problems: reports with the steps before the problem and a screenshot (script v31+)
 async function itReportsBox(box, given) {
