@@ -4803,27 +4803,38 @@ async function gcalRefresh(c, force = false) {
   if (r.changed) { if ($('#modalWrap').hidden && $('#popover').hidden) await reload(); else SY.reloadLater = true; }
 }
 function gcalSettingsHTML() {
-  const g = SY.gcal || {}, me = g.shareWith || 'the IYT calendar account';
+  const g = SY.gcal || {}, me = g.shareWith || 'asalas@improveyourtomorrow.org';
+  const status = g.calendar
+    ? (g.error ? `<span style="color:var(--red)">Lost access to ${esc(g.calendar)}. Share it again below.</span>`
+               : `Connected: <b>${esc(g.name || g.calendar)}</b> (${g.count} event${g.count === 1 ? '' : 's'})`)
+    : 'Show your Google Calendar events here.';
   return `<div class="gc-box" id="gcBox"><h3 style="margin:0 0 6px">Google Calendar</h3>
-    <div class="muted sm" id="gc_status">${g.calendar ? (g.error ? `<span style="color:var(--red)">Can't see ${esc(g.calendar)} any more. Share it again (steps below).</span>` : `Showing <b>${esc(g.name || g.calendar)}</b> · ${g.count} event${g.count === 1 ? '' : 's'} · read only, updates every 5 minutes`) : 'Show the meetings and events from your Google Calendar on this calendar.'}</div>
-    <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><input id="gc_id" type="email" placeholder="Your work email (the calendar's address)" value="${esc(g.calendar || '')}" style="flex:1;min-width:220px">
+    <div class="muted sm" id="gc_status">${status}</div>
+    <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><input id="gc_id" type="email" placeholder="Your work email" value="${esc(g.calendar || '')}" style="flex:1;min-width:200px">
       <button class="btn primary" id="gc_go">${g.calendar ? 'Update' : 'Connect'}</button>${g.calendar ? '<button class="btn" id="gc_off">Disconnect</button>' : ''}</div>
-    <details style="margin-top:8px"${g.calendar && !g.error ? '' : ' open'}><summary class="sm">How to share it (once)</summary><ol class="sm" style="margin:6px 0 0;padding-left:18px">
-      <li>Open <b>Google Calendar</b> on a computer, click the gear, then <b>Settings</b>.</li>
-      <li>On the left under <b>Settings for my calendars</b>, click your name.</li>
-      <li>In <b>Share with specific people or groups</b>, click <b>Add people</b>, type <b>${esc(me)}</b>, choose <b>See all event details</b>, and press <b>Send</b>.</li>
-      <li>Come back here, type your email above and press <b>Connect</b>.</li></ol></details></div>`;
+    <details style="margin-top:8px"${g.calendar && !g.error ? '' : ' open'}><summary class="sm">First time? Share your calendar</summary>
+      <div class="sm" style="margin:6px 0 0;line-height:1.6">
+        1. Go to <a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noopener">Google Calendar settings</a> and click your name on the left.<br>
+        2. Under "Share with specific people", add <b id="gc_me">${esc(me)}</b> <button id="gc_copy" type="button" style="background:none;border:0;padding:0;font:inherit;color:var(--accent,#2b4acb);text-decoration:underline;cursor:pointer">copy</button> with "See all event details".<br>
+        3. Come back here and hit Connect.
+      </div></details></div>`;
 }
 function gcalBind() {
   const c = syncCfg();
   const go = async id => {
     $('#gc_status').textContent = 'Checking...';
     try { await syncCall({ action: 'gcal-set', name: c.name, calendar: id }, c); await gcalRefresh(c, true); SY.reloadLater = false; await reload(); toast(id ? 'Google Calendar connected' : 'Google Calendar disconnected'); }
-    catch (e) { $('#gc_status').innerHTML = `<span style="color:var(--red)">${esc(e.message)}</span>`; return; }
+    catch (e) { $('#gc_status').innerHTML = `<span style="color:var(--red)">${esc(/share|access|permission|not found|can.t see/i.test(e.message) ? "Can't see that calendar yet. Did you share it (steps below)?" : e.message)}</span>`; const d = $('#gcBox details'); if (d) d.open = true; return; }
     const box = $('#gcBox'); if (box) { box.outerHTML = gcalSettingsHTML(); gcalBind(); }
   };
   $('#gc_go') && ($('#gc_go').onclick = () => go($('#gc_id').value.trim()));
   $('#gc_off') && ($('#gc_off').onclick = () => go(''));
+  $('#gc_id') && ($('#gc_id').onkeydown = e => { if (e.key === 'Enter') go($('#gc_id').value.trim()); });
+  $('#gc_copy') && ($('#gc_copy').onclick = async () => {
+    const t = $('#gc_me').textContent;
+    try { await navigator.clipboard.writeText(t); } catch { const r = document.createRange(); r.selectNodeContents($('#gc_me')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); }
+    $('#gc_copy').textContent = 'copied'; setTimeout(() => { const b = $('#gc_copy'); if (b) b.textContent = 'copy'; }, 1500);
+  });
 }
 async function syncNow(quiet = true) {
   if (!syncOn() || SY.busy) return;
