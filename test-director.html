@@ -4831,14 +4831,14 @@ async function gcalRefresh(c, force = false) {
   if (r.changed) { if ($('#modalWrap').hidden && $('#popover').hidden) await reload(); else SY.reloadLater = true; }
 }
 function gcalSettingsHTML() {
-  const g = SY.gcal || {}, me = g.shareWith || 'asalas@improveyourtomorrow.org';
+  const g = SY.gcal || {}, me = g.shareWith || 'the IYT calendar account';
   const status = g.calendar
     ? (g.error ? `<span style="color:var(--red)">Lost access to ${esc(g.calendar)}. Share it again below.</span>`
                : `Connected: <b>${esc(g.name || g.calendar)}</b> (${g.count} event${g.count === 1 ? '' : 's'})`)
     : 'Show your Google Calendar events here.';
   return `<div class="gc-box" id="gcBox"><h3 style="margin:0 0 6px">Google Calendar</h3>
     <div class="muted sm" id="gc_status">${status}</div>
-    <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><input id="gc_id" type="email" placeholder="Your work email" value="${esc(g.calendar || '')}" style="flex:1;min-width:200px">
+    <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><input id="gc_id" type="email" placeholder="Your work email" value="" style="flex:1;min-width:200px">
       <button class="btn primary" id="gc_go">${g.calendar ? 'Update' : 'Connect'}</button>${g.calendar ? '<button class="btn" id="gc_off">Disconnect</button>' : ''}</div>
     <details style="margin-top:8px"${g.calendar && !g.error ? '' : ' open'}><summary class="sm">First time? Share your calendar</summary>
       <div class="sm" style="margin:6px 0 0;line-height:1.6">
@@ -4855,9 +4855,11 @@ function gcalBind() {
     catch (e) { $('#gc_status').innerHTML = `<span style="color:var(--red)">${esc(/share|access|permission|not found|can.t see/i.test(e.message) ? "Can't see that calendar yet. Did you share it (steps below)?" : e.message)}</span>`; const d = $('#gcBox details'); if (d) d.open = true; return; }
     const box = $('#gcBox'); if (box) { box.outerHTML = gcalSettingsHTML(); gcalBind(); }
   };
-  $('#gc_go') && ($('#gc_go').onclick = () => go($('#gc_id').value.trim()));
+  // empty box while connected = keep the connected calendar
+  const typed = () => $('#gc_id').value.trim() || (SY.gcal && SY.gcal.calendar) || '';
+  $('#gc_go') && ($('#gc_go').onclick = () => go(typed()));
   $('#gc_off') && ($('#gc_off').onclick = () => go(''));
-  $('#gc_id') && ($('#gc_id').onkeydown = e => { if (e.key === 'Enter') go($('#gc_id').value.trim()); });
+  $('#gc_id') && ($('#gc_id').onkeydown = e => { if (e.key === 'Enter') go(typed()); });
   $('#gc_copy') && ($('#gc_copy').onclick = async () => {
     const t = $('#gc_me').textContent;
     try { await navigator.clipboard.writeText(t); } catch { const r = document.createRange(); r.selectNodeContents($('#gc_me')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); }
