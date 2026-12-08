@@ -6002,10 +6002,9 @@ function itMentorsTab(el) {
 async function itRosterCheck(out, btn) {
   if (!syncOn()) return toast('Sign in first so this can reach the team.');
   btn.disabled = true; out.innerHTML = '<span class="muted sm">Reading every planner tab...</span>';
-  const res = [];
+  const res = [], used = new Set(Mall().calls.map(x => x.student_id));
   try {
     const mentors = [...new Set(Mall().students.map(s => s.src || s.mentor).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const used = new Set(Mall().calls.map(x => x.student_id));
     for (const m of mentors) {
       const j = await syncCall({ action: 'planner-live', name: m });
       const myTab = (j.tabs || []).find(t => t.name.trim().toLowerCase() === m.trim().toLowerCase());
