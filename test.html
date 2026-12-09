@@ -2580,7 +2580,7 @@ async function plannerMarkAdd(calls, when, why) {
       const owner = String(IS_ADMIN ? st.src || st.mentor || '' : syncCfg().name || '').trim(); if (!owner) continue;
       if (!live.has(owner)) live.set(owner, await syncCall({ action: 'planner-live', name: owner }));
       const tabs = live.get(owner).tabs || [], own = tabs.find(t => t.name.trim().toLowerCase() === owner.toLowerCase());
-      const onRoster = t => liveCheckins([t], [st.name]).onRoster.has(plNorm(st.name));
+      const onRoster = t => liveCheckins([t], [st.name]).onRoster.includes(plNorm(st.name));
       const tab = (own && onRoster(own) ? own : tabs.find(t => t !== own && onRoster(t))) || own;
       if (!tab) continue;
       const p = perKey(when === 'now' ? '' : when), ord = p && p !== 'L' ? p + ({ 1: 'st', 2: 'nd', 3: 'rd' }[p] || 'th') : '';
