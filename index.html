@@ -2521,8 +2521,9 @@ async function quickLogNames(form, outcome, why = '') {
   inp.value = left.join(', ');
   if (done.length) {
     await reload();
-    toast(`${outcome === 'reached' ? 'Came in' : "Didn't come in" + (why ? ` (${WHY[why]})` : '')}: ${done.join(', ')}`, { undo: async () => { for (const c of made) await api('DELETE', 'calls/' + c.id); reload(); } });
+    toast(`${outcome === 'reached' ? 'Came in' : "Didn't come in" + (why ? ` (${WHY[why]})` : '')}: ${done.join(', ')}`, { undo: async () => { for (const c of made) { await api('DELETE', 'calls/' + c.id); plannerUnmark(c); } reload(); } });
     celebrate(before);
+    plannerMarkAdd(made, when, why);
   }
   const f2 = $(`[data-qbar="${form.dataset.qbar}"]`) || form;   // the page may have been redrawn
   f2.querySelector('.qb-name').value = left.join(', ');
@@ -2567,6 +2568,29 @@ async function deleteCall(cid) {
   await api('DELETE', 'calls/' + cid); await reload();
   toast('Pull-out deleted', { undo: async () => { await api('POST', 'calls', c); reload(); } });
   plannerUnmark(c);
+}
+// a pull-out logged here: write the name under that day on the planner tab, green or red (script v47),
+// on the tab the student is on: the mentor's own, else one they work from (Abel and Daisy's students)
+async function plannerMarkAdd(calls, when, why) {
+  if (!syncOn() || !calls.length) return;
+  const added = new Set(), failed = [], live = new Map();
+  for (const c of calls) {
+    try {
+      const st = stuAny(c.student_id); if (!st) continue;
+      const owner = String(IS_ADMIN ? st.src || st.mentor || '' : syncCfg().name || '').trim(); if (!owner) continue;
+      if (!live.has(owner)) live.set(owner, await syncCall({ action: 'planner-live', name: owner }));
+      const tabs = live.get(owner).tabs || [], own = tabs.find(t => t.name.trim().toLowerCase() === owner.toLowerCase());
+      const onRoster = t => liveCheckins([t], [st.name]).onRoster.has(plNorm(st.name));
+      const tab = (own && onRoster(own) ? own : tabs.find(t => t !== own && onRoster(t))) || own;
+      if (!tab) continue;
+      const p = perKey(when === 'now' ? '' : when), ord = p && p !== 'L' ? p + ({ 1: 'st', 2: 'nd', 3: 'rd' }[p] || 'th') : '';
+      const text = st.name + (ord ? ' ' + ord : '') + (c.outcome === 'no-show' && why && WHY[why] ? ` (${WHY[why]})` : '');
+      const r = await syncCall({ action: 'planner-mark-add', mentor: tab.name, date: c.at.slice(0, 10), student: st.name, text, outcome: c.outcome });
+      if (r && r.ok) added.add(tab.name); else failed.push(`${st.name}: ${(r && r.error) || 'not written'}`);
+    } catch (e) { if (!/Unknown action/.test(e.message)) failed.push(e.message); }
+  }
+  if (added.size) toast(`Also on ${[...added].join(', ')}'s planner tab`);
+  if (failed.length) toast(`Not written on the planner tab: ${failed.join('; ')}`, { duration: 9000 });
 }
 // a deleted pull-out: take the student's name off that day on the mentor's planner tab too (script v47),
 // so it doesn't come back on the next planner read
@@ -2619,8 +2643,10 @@ function openLog({ sid = null, call = null, preset = {} } = {}) {
     const body = { student_id: +$('#l_stu').value, at: `${$('#l_d').value}T${$('#l_t').value || '12:00'}`, method: 'in-person', contact: 'student', outcome: $('#modal input[name=l_o]:checked')?.value || 'reached', notes: '' };
     body.why = body.outcome === 'no-show' ? ($('#l_why')?.value || '') : '';
     const before = goalN(callsOn(new Date()));
-    try { if (call) await api('PUT', 'calls/' + call.id, body); else await api('POST', 'calls', body); } catch (e) { return toast(e.message); }
+    let added = null;
+    try { if (call) await api('PUT', 'calls/' + call.id, body); else added = await api('POST', 'calls', body); } catch (e) { return toast(e.message); }
     closeModal(); await reload();
+    if (added) plannerMarkAdd([added], '', added.why || '');
     if (!call) { const nd = body.outcome === 'reached' ? nextDue(stuById(body.student_id)) : null; toast(`Pull-out logged${nd ? ` · next one ${fmtDateShort(nd)}` : ''}`); celebrate(before); }
   };
   $('#modal [data-save]').onclick = save;
@@ -4815,7 +4841,7 @@ async function plannerLiveSync(c, force = false, dry = false) {
       for (const x of calls) if (x !== same && x.outcome === same.outcome && alts.has(x.at.slice(11, 16))) { try { await api('DELETE', 'calls/' + x.id); plan.remove.push(`${s.name} ${x.at} duplicate`); changed = true; } catch { /* gone */ } }
     }
     if (same) {   // a pull-out that's gone by now (deleted on this screen a moment ago) is skipped, not a sync error
-      if (same.at !== at && !dry && !calls.some(x => x !== same && x.at === at)) { try { await api('PUT', 'calls/' + same.id, { ...same, at }); same.at = at; changed = true; } catch { /* deleted meanwhile */ } }
+      if (same.at !== at && perKey(v.period) && !dry && !calls.some(x => x !== same && x.at === at)) { try { await api('PUT', 'calls/' + same.id, { ...same, at }); same.at = at; changed = true; } catch { /* deleted meanwhile */ } }
       if (same.outcome !== v.outcome) { plan.change.push(`${s.name} ${same.at} ${same.outcome} -> ${v.outcome}`); if (!dry) { try { await api('PUT', 'calls/' + same.id, { ...same, outcome: v.outcome }); changed = true; } catch { /* deleted meanwhile */ } } }
     }
     else if (!((SY.skipAdd && SY.skipAdd.get(plNorm(s.name) + '|' + v.date + '|' + v.outcome)) > Date.now())) add.push({ name: s.name, at, outcome: v.outcome });
