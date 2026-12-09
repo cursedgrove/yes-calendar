@@ -2593,14 +2593,20 @@ async function plannerUnmark(c) {
     const st = stuAny(c.student_id); if (!st || !syncOn()) return;
     const owner = String(IS_ADMIN ? st.src || st.mentor || '' : syncCfg().name || '').trim(); if (!owner) return;
     const j = await syncCall({ action: 'planner-live', name: owner });
-    const tab = (j.tabs || []).find(t => t.name.trim().toLowerCase() === owner.toLowerCase()); if (!tab) return;
+    // their own tab first, then the tabs they work from (Abel marks Daisy's students on Daisy's tab) or share
+    const tabs = (j.tabs || []).slice().sort((a, b) => (b.name.trim().toLowerCase() === owner.toLowerCase()) - (a.name.trim().toLowerCase() === owner.toLowerCase()));
     const date = c.at.slice(0, 10), time = c.at.slice(11, 16);
-    const hits = Object.values(liveCheckins([tab], [st.name]).now).filter(v => plNorm(v.name) === plNorm(st.name) && v.date === date && v.outcome === c.outcome && v.row != null);
-    if (!hits.length) return;   // logged here, never on the planner
-    const v = hits.find(h => perAlts(h.period).has(time)) || hits[0];
-    (SY.skipAdd = SY.skipAdd || new Map()).set(plNorm(st.name) + '|' + date + '|' + c.outcome, Date.now() + 180000);
-    const r = await syncCall({ action: 'planner-mark-del', mentor: owner, row: v.row, col: v.col, student: st.name, said: v.said || '' });
-    if (r && r.removed) toast(`Also taken off ${owner}'s planner tab`);
+    for (const tab of tabs) {
+      const hits = Object.values(liveCheckins([tab], [st.name]).now).filter(v => plNorm(v.name) === plNorm(st.name) && v.date === date && v.outcome === c.outcome && v.row != null);
+      if (!hits.length) continue;
+      const v = hits.find(h => perAlts(h.period).has(time)) || hits[0];
+      (SY.skipAdd = SY.skipAdd || new Map()).set(plNorm(st.name) + '|' + date + '|' + c.outcome, Date.now() + 180000);
+      const r = await syncCall({ action: 'planner-mark-del', mentor: tab.name, row: v.row, col: v.col, student: st.name, said: v.said || '' });
+      if (r && r.removed) toast(`Also taken off ${tab.name}'s planner tab`);
+      else if (r && r.error) toast(`Couldn't take it off ${tab.name}'s planner tab: ${r.error}`);
+      return;
+    }
+    // logged here, never on the planner: nothing to take off
   } catch (e) { if (!/Unknown action/.test(e.message)) console.warn('planner tab', e.message); }
 }
 async function scheduleCall(s) {
