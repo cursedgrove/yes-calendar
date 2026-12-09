@@ -2521,8 +2521,9 @@ async function quickLogNames(form, outcome, why = '') {
   inp.value = left.join(', ');
   if (done.length) {
     await reload();
-    toast(`${outcome === 'reached' ? 'Came in' : "Didn't come in" + (why ? ` (${WHY[why]})` : '')}: ${done.join(', ')}`, { undo: async () => { for (const c of made) await api('DELETE', 'calls/' + c.id); reload(); } });
+    toast(`${outcome === 'reached' ? 'Came in' : "Didn't come in" + (why ? ` (${WHY[why]})` : '')}: ${done.join(', ')}`, { undo: async () => { for (const c of made) { await api('DELETE', 'calls/' + c.id); plannerUnmark(c); } reload(); } });
     celebrate(before);
+    plannerMarkAdd(made, when, why);
   }
   const f2 = $(`[data-qbar="${form.dataset.qbar}"]`) || form;   // the page may have been redrawn
   f2.querySelector('.qb-name').value = left.join(', ');
@@ -2566,6 +2567,53 @@ async function deleteCall(cid) {
   const c = clone(found);
   await api('DELETE', 'calls/' + cid); await reload();
   toast('Pull-out deleted', { undo: async () => { await api('POST', 'calls', c); reload(); } });
+  plannerUnmark(c);
+}
+// a pull-out logged here: write the name under that day on the planner tab, green or red (script v47),
+// on the tab the student is on: the mentor's own, else one they work from (Abel and Daisy's students)
+async function plannerMarkAdd(calls, when, why) {
+  if (!syncOn() || !calls.length) return;
+  const added = new Set(), failed = [], live = new Map();
+  for (const c of calls) {
+    try {
+      const st = stuAny(c.student_id); if (!st) continue;
+      const owner = String(IS_ADMIN ? st.src || st.mentor || '' : syncCfg().name || '').trim(); if (!owner) continue;
+      if (!live.has(owner)) live.set(owner, await syncCall({ action: 'planner-live', name: owner }));
+      const tabs = live.get(owner).tabs || [], own = tabs.find(t => t.name.trim().toLowerCase() === owner.toLowerCase());
+      const onRoster = t => liveCheckins([t], [st.name]).onRoster.includes(plNorm(st.name));
+      const tab = (own && onRoster(own) ? own : tabs.find(t => t !== own && onRoster(t))) || own;
+      if (!tab) continue;
+      const p = perKey(when === 'now' ? '' : when), ord = p && p !== 'L' ? p + ({ 1: 'st', 2: 'nd', 3: 'rd' }[p] || 'th') : '';
+      const text = st.name + (ord ? ' ' + ord : '') + (c.outcome === 'no-show' && why && WHY[why] ? ` (${WHY[why]})` : '');
+      const r = await syncCall({ action: 'planner-mark-add', mentor: tab.name, date: c.at.slice(0, 10), student: st.name, text, outcome: c.outcome });
+      if (r && r.ok) added.add(tab.name); else failed.push(`${st.name}: ${(r && r.error) || 'not written'}`);
+    } catch (e) { if (!/Unknown action/.test(e.message)) failed.push(e.message); }
+  }
+  if (added.size) toast(`Also on ${[...added].join(', ')}'s planner tab`);
+  if (failed.length) toast(`Not written on the planner tab: ${failed.join('; ')}`, { duration: 9000 });
+}
+// a deleted pull-out: take the student's name off that day on the mentor's planner tab too (script v47),
+// so it doesn't come back on the next planner read
+async function plannerUnmark(c) {
+  try {
+    const st = stuAny(c.student_id); if (!st || !syncOn()) return;
+    const owner = String(IS_ADMIN ? st.src || st.mentor || '' : syncCfg().name || '').trim(); if (!owner) return;
+    const j = await syncCall({ action: 'planner-live', name: owner });
+    // their own tab first, then the tabs they work from (Abel marks Daisy's students on Daisy's tab) or share
+    const tabs = (j.tabs || []).slice().sort((a, b) => (b.name.trim().toLowerCase() === owner.toLowerCase()) - (a.name.trim().toLowerCase() === owner.toLowerCase()));
+    const date = c.at.slice(0, 10), time = c.at.slice(11, 16);
+    for (const tab of tabs) {
+      const hits = Object.values(liveCheckins([tab], [st.name]).now).filter(v => plNorm(v.name) === plNorm(st.name) && v.date === date && v.outcome === c.outcome && v.row != null);
+      if (!hits.length) continue;
+      const v = hits.find(h => perAlts(h.period).has(time)) || hits[0];
+      (SY.skipAdd = SY.skipAdd || new Map()).set(plNorm(st.name) + '|' + date + '|' + c.outcome, Date.now() + 180000);
+      const r = await syncCall({ action: 'planner-mark-del', mentor: tab.name, row: v.row, col: v.col, student: st.name, said: v.said || '' });
+      if (r && r.removed) toast(`Also taken off ${tab.name}'s planner tab`);
+      else if (r && r.error) toast(`Couldn't take it off ${tab.name}'s planner tab: ${r.error}`);
+      return;
+    }
+    // logged here, never on the planner: nothing to take off
+  } catch (e) { if (!/Unknown action/.test(e.message)) console.warn('planner tab', e.message); }
 }
 async function scheduleCall(s) {
   let cal = S.calendars.find(c => /mentor/i.test(c.name));
@@ -2595,8 +2643,10 @@ function openLog({ sid = null, call = null, preset = {} } = {}) {
     const body = { student_id: +$('#l_stu').value, at: `${$('#l_d').value}T${$('#l_t').value || '12:00'}`, method: 'in-person', contact: 'student', outcome: $('#modal input[name=l_o]:checked')?.value || 'reached', notes: '' };
     body.why = body.outcome === 'no-show' ? ($('#l_why')?.value || '') : '';
     const before = goalN(callsOn(new Date()));
-    try { if (call) await api('PUT', 'calls/' + call.id, body); else await api('POST', 'calls', body); } catch (e) { return toast(e.message); }
+    let added = null;
+    try { if (call) await api('PUT', 'calls/' + call.id, body); else added = await api('POST', 'calls', body); } catch (e) { return toast(e.message); }
     closeModal(); await reload();
+    if (added) plannerMarkAdd([added], '', added.why || '');
     if (!call) { const nd = body.outcome === 'reached' ? nextDue(stuById(body.student_id)) : null; toast(`Pull-out logged${nd ? ` · next one ${fmtDateShort(nd)}` : ''}`); celebrate(before); }
   };
   $('#modal [data-save]').onclick = save;
@@ -4024,7 +4074,7 @@ function analyzeXlsx(sheets) {
         for (let r = d.row + 1; r < end; r++) {
           const c = at(r, col); if (!c || !c.text.trim()) continue;
           if (/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)$/i.test(c.text.trim())) break;
-          c.text.split('\n').forEach((part, i) => { if (part.trim()) out.lines.push({ date: dateAt(r), text: part.trim(), color: (c.lineColors && c.lineColors[i]) || c.color, x: col * 10, y: r * 10 + i + out.lines.length * 0.001 }); });
+          c.text.split('\n').forEach((part, i) => { if (part.trim()) out.lines.push({ date: dateAt(r), text: part.trim(), color: (c.lineColors && c.lineColors[i]) || c.color, x: col * 10, y: r * 10 + i + out.lines.length * 0.001, row: r, col }); });
         }
       });
     }
@@ -4134,7 +4184,7 @@ function planCheckins(lines, rosterNames) {
       const txt = m.text.replace(/\([^)]*\)?/g, ' '), outcome = colorOutcome(m.color);
       if (outcome === 'label') continue;
       const r = match(txt);
-      for (const f of r.found) { if (!outcome) { res.unmarked++; continue; } res.checkins.push({ date, name: f.name, period: f.period, outcome }); }
+      for (const f of r.found) { if (!outcome) { res.unmarked++; continue; } res.checkins.push({ date, name: f.name, period: f.period, outcome, row: m.row, col: m.col, said: m.text }); }
       for (const u of r.unknown) {
         if (!outcome) { res.unmarked++; continue; }
         res.checkins.push({ date, name: u.name, period: u.period, outcome, unknown: true });
@@ -4300,12 +4350,12 @@ function liveCheckins(tabs, localNames, mentorOf) {   // mentorOf: name -> whose
         const rs = roster.find(x => plNorm(x.name) === plNorm(ck.name)); if (!rs) continue;
         const nm = localNames.find(x => plNorm(x) === plNorm(rs.name)) || rs.name;
         if (!localNames.some(x => plNorm(x) === plNorm(rs.name)) && !newStu.some(x => plNorm(x.name) === plNorm(rs.name))) newStu.push({ ...rs, mentor: rs.mentor });
-        now[[plNorm(nm), ck.date, ck.period || ''].join('|')] = { name: nm, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: true, site: tab.site || '' };
+        now[[plNorm(nm), ck.date, ck.period || ''].join('|')] = { name: nm, date: ck.date, period: ck.period || '', outcome: ck.outcome, roster: true, site: tab.site || '', row: ck.row, col: ck.col, said: ck.said };
         continue;
       }
       const isNew = newStu.some(x => plNorm(x.name) === plNorm(ck.name));   // a brand-new roster student keeps their own name, not a look-alike's
       const name = rosterLocal.get(plNorm(ck.name)) || (isNew ? ck.name : toLocal(ck.name)) || ck.name;
-      now[[plNorm(name), ck.date, ck.period || ''].join('|')] = { name, date: ck.date, period: ck.period || '', outcome: ck.outcome, site: tab.site || '', roster: isNew || [...rosterLocal.values()].includes(name) };
+      now[[plNorm(name), ck.date, ck.period || ''].join('|')] = { name, date: ck.date, period: ck.period || '', outcome: ck.outcome, site: tab.site || '', row: ck.row, col: ck.col, said: ck.said, roster: isNew || [...rosterLocal.values()].includes(name) };
     }
   }
   // one name read as two people ("Juan Diego Guzman 3rd" -> Diego Guzman and Juan Diego Lopez): same day and period, a shared word: keep the one on the roster
@@ -4791,10 +4841,10 @@ async function plannerLiveSync(c, force = false, dry = false) {
       for (const x of calls) if (x !== same && x.outcome === same.outcome && alts.has(x.at.slice(11, 16))) { try { await api('DELETE', 'calls/' + x.id); plan.remove.push(`${s.name} ${x.at} duplicate`); changed = true; } catch { /* gone */ } }
     }
     if (same) {   // a pull-out that's gone by now (deleted on this screen a moment ago) is skipped, not a sync error
-      if (same.at !== at && !dry && !calls.some(x => x !== same && x.at === at)) { try { await api('PUT', 'calls/' + same.id, { ...same, at }); same.at = at; changed = true; } catch { /* deleted meanwhile */ } }
+      if (same.at !== at && perKey(v.period) && !dry && !calls.some(x => x !== same && x.at === at)) { try { await api('PUT', 'calls/' + same.id, { ...same, at }); same.at = at; changed = true; } catch { /* deleted meanwhile */ } }
       if (same.outcome !== v.outcome) { plan.change.push(`${s.name} ${same.at} ${same.outcome} -> ${v.outcome}`); if (!dry) { try { await api('PUT', 'calls/' + same.id, { ...same, outcome: v.outcome }); changed = true; } catch { /* deleted meanwhile */ } } }
     }
-    else add.push({ name: s.name, at, outcome: v.outcome });
+    else if (!((SY.skipAdd && SY.skipAdd.get(plNorm(s.name) + '|' + v.date + '|' + v.outcome)) > Date.now())) add.push({ name: s.name, at, outcome: v.outcome });
   }
   plan.add = add.map(x => `${x.name} ${x.at} ${x.outcome}`);
   if (add.length && !dry) { const r = await api('POST', 'calls-import', { rows: add }); if (r.imported) changed = true; }
