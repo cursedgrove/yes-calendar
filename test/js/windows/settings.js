@@ -77,7 +77,7 @@ function openSettings() {
     closeModal();
     setTimeout(() => print(), 100);
   };
-  $('#s_exp').onclick = () => downloadText('our-calendar.ics', buildICS('OUR Calendar', DB.events), 'text/calendar');
+  $('#s_exp').onclick = () => downloadText('reginald.ics', buildICS('Reginald', DB.events), 'text/calendar');
   $('#s_backup').onclick = () =>
     downloadText(
       `yes-calendar-backup-${ymd(new Date())}.json`,
@@ -91,7 +91,7 @@ function openSettings() {
     try {
       d = JSON.parse(await f.text());
     } catch {
-      return toast("That file isn't an OUR Calendar backup");
+      return toast("That file isn't an Reginald backup");
     }
     if (
       !(await confirmBox(
@@ -106,7 +106,7 @@ function openSettings() {
       await reload();
       toast('Backup restored');
     } catch {
-      toast("That file isn't an OUR Calendar backup");
+      toast("That file isn't an Reginald backup");
     }
   };
   $('#s_wipe').onclick = async () => {

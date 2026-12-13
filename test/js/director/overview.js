@@ -222,7 +222,7 @@ function ovPrint(el) {
   const w = window.open('', '_blank');
   if (!w) return toast('Allow pop-ups to print');
   w.document.write(
-    `<!doctype html><title>Progress ${ymd(new Date())}</title><style>body{font:13px system-ui,sans-serif;margin:24px;color:#222}h4{margin:14px 0 6px}table{border-collapse:collapse;width:100%;margin-bottom:10px}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}.ov-kpis span{margin-right:14px}.ov-spark{display:inline-flex;align-items:flex-end;gap:2px;height:22px;width:90px;position:relative}.ov-spark i{flex:1;background:#999}.ov-spark i.met{background:#3a8f3a}.ov-spark b{position:absolute;left:0;right:0;border-top:1px dashed #c33}button{border:0;background:none;padding:0;font:inherit}select,.btn,.muted.sm{display:none}</style><h2>OUR Calendar · Progress · ${esc(fmtDateShort(new Date()))}</h2>${el.innerHTML}`,
+    `<!doctype html><title>Progress ${ymd(new Date())}</title><style>body{font:13px system-ui,sans-serif;margin:24px;color:#222}h4{margin:14px 0 6px}table{border-collapse:collapse;width:100%;margin-bottom:10px}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}.ov-kpis span{margin-right:14px}.ov-spark{display:inline-flex;align-items:flex-end;gap:2px;height:22px;width:90px;position:relative}.ov-spark i{flex:1;background:#999}.ov-spark i.met{background:#3a8f3a}.ov-spark b{position:absolute;left:0;right:0;border-top:1px dashed #c33}button{border:0;background:none;padding:0;font:inherit}select,.btn,.muted.sm{display:none}</style><h2>Reginald · Progress · ${esc(fmtDateShort(new Date()))}</h2>${el.innerHTML}`,
   );
   w.document.close();
   setTimeout(() => w.print(), 300);

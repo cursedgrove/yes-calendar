@@ -1,4 +1,4 @@
-# OUR Calendar
+# Reginald (formerly OUR Calendar)
 
 IYT's mentoring calendar. Plain HTML, CSS and JavaScript: no build step, no frameworks.
 Hosted on GitHub Pages. Data lives in Google Sheets, reached through a Google Apps Script ("the team script").

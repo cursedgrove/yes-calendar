@@ -48,7 +48,7 @@ function buildICS(name, events) {
   const L = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//OUR Calendar//EN',
+    'PRODID:-//Reginald//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'X-WR-CALNAME:' + icsEsc(name),

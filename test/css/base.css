@@ -2,7 +2,7 @@
  * base.css
  * Colors (themes), buttons, inputs, the sign-in screen, page layout, sidebar.
  */
-/* OUR Calendar — Catppuccin Mocha (dark) / Latte (light) */
+/* Reginald — Catppuccin Mocha (dark) / Latte (light) */
 :root,
 [data-theme='mocha'] {
   --base: #1e1e2e;

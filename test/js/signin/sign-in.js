@@ -126,7 +126,7 @@ function showLogin(msg) {
       : `<label>${mode === 'mentor' ? 'Password or passcode' : mode === 'it' ? 'IT code' : 'Admin code'}<span class="yl-pass"><input id="yl_code" type="password" autocomplete="current-password" ${mode === 'mentor' ? 'autocapitalize="off" spellcheck="false"' : ''} placeholder="${mode === 'admintest' ? 'optional' : ''}" ${mode === 'admintest' ? '' : 'required'}><button type="button" class="linkbtn" id="yl_show">Show</button></span></label>
       <label class="yl-remember"><input type="checkbox" id="yl_rem" ${L.remember === false ? '' : 'checked'}> Keep me signed in on this computer</label>`;
   el.innerHTML = `<form class="auth-card yl-card" id="yl_form" autocomplete="on">
-    <div class="auth-logo"><img src="${$('.brand img')?.src || ''}" alt=""><span>OUR Calendar</span></div>
+    <div class="auth-logo"><img src="${$('.brand img')?.src || ''}" alt=""><span>Reginald</span></div>
     <h1>${title}</h1>
     <p class="muted">${sub}</p>
     ${nameField}${codeField}
@@ -328,7 +328,7 @@ function showSetPassword(first) {
   }
   el.hidden = false;
   el.innerHTML = `<form class="auth-card yl-card" id="pw_form" autocomplete="on">
-    <div class="auth-logo"><img src="${$('.brand img')?.src || ''}" alt=""><span>OUR Calendar</span></div>
+    <div class="auth-logo"><img src="${$('.brand img')?.src || ''}" alt=""><span>Reginald</span></div>
     <h1>${first ? 'Make your password' : 'Change your password'}</h1>
     <p class="muted">${first ? 'You signed in with the passcode your admin gave you. Now make your own password. From now on you sign in with it, and the passcode stops working.' : 'Type your current password, then the new one. You stay signed in on your other computers.'}</p>
     <input type="text" autocomplete="username" value="${esc(L.name || '')}" hidden>

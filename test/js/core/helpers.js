@@ -42,7 +42,7 @@ function singleICS(o) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//OUR Calendar//EN',
+    'PRODID:-//Reginald//EN',
     'BEGIN:VEVENT',
     `UID:orbit-${ev.id}-${o.date}@orbit-calendar`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,

@@ -185,7 +185,7 @@ function reportError(where, err) {
       build: YES_BUILD,
       where,
       message,
-      device: deviceName() + ' · ' + (document.title.match(/OUR Calendar[^·]*$/) || [''])[0],
+      device: deviceName() + ' · ' + (document.title.match(/Reginald[^·]*$/) || [''])[0],
     }).catch(() => {});
     step('problem', where + ': ' + message);
     sendReport({ kind: 'auto', where, message }, where === 'page');

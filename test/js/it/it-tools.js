@@ -1374,7 +1374,7 @@ async function itMaintenance(st) {
   $('#it_export').onclick = async () => {
     try {
       const r = await itCall({ action: 'it-export' });
-      downloadText(`OUR Calendar export ${ymd(new Date())}.json`, JSON.stringify(r.data), 'application/json');
+      downloadText(`Reginald export ${ymd(new Date())}.json`, JSON.stringify(r.data), 'application/json');
       msg('Downloaded.');
     } catch (e) {
       msg(e.message, true);
@@ -1390,8 +1390,8 @@ async function itMaintenance(st) {
       return msg("That file isn't readable JSON.", true);
     }
     if (data && data.data && data.data.tabs) data = data.data;
-    if (!data || !/^(Yes|OUR) Calendar$/.test(data.app) || !data.tabs)
-      return msg("That file isn't an OUR Calendar export or backup.", true);
+    if (!data || !/^((Yes|OUR) Calendar|Reginald)$/.test(data.app) || !data.tabs)
+      return msg("That file isn't an Reginald export or backup.", true);
     if (
       prompt(
         `Replace the team Sheet with "${f.name}" (made ${data.made || '?'})? The current state is saved to Drive first. Type IMPORT to confirm.`,
@@ -1569,7 +1569,7 @@ async function itMaintenance(st) {
   $('#it_backup').onclick = async () => {
     try {
       const r = await syncCall({ action: 'it-backup' });
-      downloadText(`OUR Calendar team backup ${ymd(new Date())}.json`, JSON.stringify(r, null, 1), 'application/json');
+      downloadText(`Reginald team backup ${ymd(new Date())}.json`, JSON.stringify(r, null, 1), 'application/json');
       msg('Backup downloaded.');
     } catch (e) {
       msg(e.message, true);

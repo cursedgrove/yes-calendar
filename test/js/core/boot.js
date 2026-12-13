@@ -12,7 +12,7 @@ function showAuth(st = {}) {
   authMode = st.needsSetup ? 'setup' : 'login';
   const upd = () => {
     const setup = authMode === 'setup';
-    $('#authTitle').textContent = st.needsSetup ? 'Welcome to OUR Calendar' : setup ? 'Create an account' : 'Sign in';
+    $('#authTitle').textContent = st.needsSetup ? 'Welcome to Reginald' : setup ? 'Create an account' : 'Sign in';
     $('#authSub').textContent = st.needsSetup
       ? "Create the first account. You'll own this server."
       : setup

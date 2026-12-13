@@ -258,7 +258,7 @@ function reportHTMLCompact(names, a, b, label, withList) {
     </tbody></table>
     <div class="legend"><b>Rate</b> = pull-outs where the student came in · <b>Per day/week</b> = came in, over school days only · <b>Seen</b> = came in at least once · <b>Days between</b> = avg days between a student's visits · <b>2+ wks</b> = not seen 2+ school weeks (red bar in lists) · <b>Next</b> in red = overdue.</div>
     ${S2.map(mentor).join('')}
-    <div class="foot">Generated ${fmtDateShort(gen)} ${fmtTime(gen)} from the team Sheet · OUR Calendar</div>
+    <div class="foot">Generated ${fmtDateShort(gen)} ${fmtTime(gen)} from the team Sheet · Reginald</div>
   </div></body></html>`;
 }
 function reportHTML(names, a, b, label, withList) {
@@ -353,7 +353,7 @@ function reportHTML(names, a, b, label, withList) {
     <tr class="avg"><td>Average per mentor</td><td class="n">${num(T.students / S2.length)}</td><td class="n">${num(T.pulls / S2.length)}</td><td class="n">${num(T.came / S2.length)}</td><td class="n">${pct(avg('rate'))}</td><td class="n">${num(avg('perDayAvg'))}</td><td class="n">${num(avg('perWeekAvg'))}</td><td class="n">${pct(avg('coverage'))}</td><td class="n">${num(avg('gap'))}</td><td class="n">${num(T.away / S2.length)}</td></tr>
     </tbody></table>
     <div class="legend"><b>Rate</b>: share of pull-outs where the student came in. <b>Per day / per week</b>: students who came in, averaged over school days (weekends and closed days don't count). <b>Seen</b>: students who came in at least once in the period. <b>Days between</b>: average days between a student's visits. <b>2+ wks</b>: students not seen for 2 or more school weeks.</div>
-    <div class="foot">Generated ${fmtDateShort(gen)} ${fmtTime(gen)} from the team Sheet · OUR Calendar</div>
+    <div class="foot">Generated ${fmtDateShort(gen)} ${fmtTime(gen)} from the team Sheet · Reginald</div>
   </section>
   ${S2.map(mentorPage).join('')}
   </div></body></html>`;

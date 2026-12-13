@@ -180,7 +180,7 @@ async function sendReport(o, withShot) {
       shot,
       page: pageInfo(),
       build: YES_BUILD,
-      device: deviceName() + ' · ' + (document.title.match(/OUR Calendar[^·]*$/) || [''])[0],
+      device: deviceName() + ' · ' + (document.title.match(/Reginald[^·]*$/) || [''])[0],
     });
     return true;
   } catch {
@@ -221,7 +221,7 @@ async function openReportProblem() {
         shot: $('#rp_shot')?.checked ? shot : '',
         page: pageInfo(),
         build: YES_BUILD,
-        device: deviceName() + ' · ' + (document.title.match(/OUR Calendar[^·]*$/) || [''])[0],
+        device: deviceName() + ' · ' + (document.title.match(/Reginald[^·]*$/) || [''])[0],
       });
       closeModal();
       toast('Sent to IT. Thanks!');

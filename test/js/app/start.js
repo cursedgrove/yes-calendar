@@ -12,6 +12,6 @@
     if (st.user) await boot();
     else showAuth(st);
   } catch (e) {
-    document.body.innerHTML = `<div style="padding:40px;font-family:sans-serif">OUR Calendar couldn't start: ${esc(e.message)}</div>`;
+    document.body.innerHTML = `<div style="padding:40px;font-family:sans-serif">Reginald couldn't start: ${esc(e.message)}</div>`;
   }
 })();

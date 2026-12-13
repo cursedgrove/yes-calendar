@@ -71,7 +71,7 @@ function renderTitle() {
     const [a, b] = viewRange();
     const t = `${S.view === 'director' ? 'Director' : 'Mentoring'} · ${MONTHS_S[a.getMonth()]} ${a.getDate()} – ${a.getMonth() === b.getMonth() ? '' : MONTHS_S[b.getMonth()] + ' '}${b.getDate()}`;
     $('#title').textContent = t;
-    document.title = t + ' · OUR Calendar';
+    document.title = t + ' · Reginald';
     return;
   }
   const [a, b] = viewRange();
@@ -85,7 +85,7 @@ function renderTitle() {
     t = `${MONTHS[a.getMonth()]} ${a.getDate()} – ${b.getDate()}, ${b.getFullYear()}`;
   else t = `${MONTHS_S[a.getMonth()]} ${a.getDate()} – ${MONTHS_S[b.getMonth()]} ${b.getDate()}, ${b.getFullYear()}`;
   $('#title').textContent = t;
-  document.title = `${t} · OUR Calendar`;
+  document.title = `${t} · Reginald`;
 }
 function shift(dir) {
   const c = S.cursor;
