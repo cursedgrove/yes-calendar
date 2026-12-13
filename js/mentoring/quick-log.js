@@ -1282,8 +1282,12 @@ function openGoals() {
   <div class="m-body">
     <div class="row"><label class="field" style="flex:1"><span>Daily goal</span><input type="number" min="0" id="g_d" value="${st.dailyGoal}"></label><label class="field" style="flex:1"><span>Weekly goal</span><input type="number" min="0" id="g_w" value="${st.weeklyGoal}"></label></div>
     <label class="field"><span>Call students in again every ___ days after they come in</span><input type="number" min="1" max="90" id="g_every" value="${st.everyDays}" style="width:110px"></label>
-    <div class="row"><label class="field"><span>Grade check-ins due every ___ days</span><input type="number" min="1" max="90" id="g_gevery" value="${st.gradeEvery || 14}" style="width:110px"></label>
-      <label class="field"><span>A grade check-in Friday</span><input type="date" id="g_ganchor" value="${mset().gradeAnchor || ymd(gradeDue())}"></label></div>
+    ${
+      typeof GRADE_CHECKINS === 'object' && GRADE_CHECKINS
+        ? `<div class="field"><span>Grade check-ins</span><div class="muted sm">Every ${mset().gradeEvery} days, next on ${esc(fmtDateShort(gradeDue()))}. Set for everyone by I.T.</div></div>`
+        : `<div class="row"><label class="field"><span>Grade check-ins due every ___ days</span><input type="number" min="1" max="90" id="g_gevery" value="${st.gradeEvery || 14}" style="width:110px"></label>
+      <label class="field"><span>A grade check-in Friday</span><input type="date" id="g_ganchor" value="${mset().gradeAnchor || ymd(gradeDue())}"></label></div>`
+    }
     <div class="field"><span>Days the IYT room is closed (no pull-outs)</span><div id="g_cl"></div>
       <div class="row"><input type="date" id="g_cs"><span class="muted">to</span><input type="date" id="g_ce"><input id="g_cn" placeholder="label (ex: Winter break)" style="flex:1"><button class="btn" id="g_cadd">Add</button></div></div>
     <button class="linkbtn sm" id="g_auto" style="align-self:flex-start">Set weekly to 5 × daily</button>
@@ -1337,8 +1341,8 @@ function openGoals() {
       countMode: $('#g_c').value,
       doneMode: $('#g_done').value,
       everyDays: Math.max(1, +$('#g_every').value || 14),
-      gradeEvery: Math.max(1, +$('#g_gevery').value || 14),
-      gradeAnchor: $('#g_ganchor').value || '',
+      gradeEvery: $('#g_gevery') ? Math.max(1, +$('#g_gevery').value || 14) : st.gradeEvery,
+      gradeAnchor: $('#g_ganchor') ? $('#g_ganchor').value || '' : st.gradeAnchor,
       closures: cl,
     });
     closeModal();
