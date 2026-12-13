@@ -1,0 +1,432 @@
+/*
+ * admin.css
+ * Admin, Logins, IT tools and Director pieces.
+ */
+/* admin note on a student */
+.note-box {
+  background: color-mix(in srgb, var(--yellow) 16%, var(--base));
+  border: 1px solid color-mix(in srgb, var(--yellow) 55%, var(--s0));
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.note-b {
+  cursor: help;
+}
+
+.g-ok {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 18%, transparent);
+  color: var(--green);
+  font-weight: 700;
+  font-size: 13px;
+}
+.g-ok .linkbtn {
+  font-weight: 400;
+}
+.ms-info .next-pull {
+  color: var(--sub);
+}
+.ms-info .next-pull .np {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.gc-box {
+  border: 1px solid var(--s1);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  background: var(--mantle);
+}
+.gc-box ol li {
+  margin: 2px 0;
+}
+
+.it-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 0;
+}
+.it-tabs button.on {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  border-color: var(--accent);
+}
+.it-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+.it-card {
+  border: 1px solid var(--s1, #ddd);
+  border-left: 5px solid var(--green);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.it-card.warn {
+  border-left-color: var(--peach);
+}
+.it-card.bad {
+  border-left-color: var(--red);
+}
+.it-card .lbl {
+  font-size: 12px;
+  color: var(--sub, #666);
+}
+.it-chk {
+  border: 1px solid var(--s1, #ddd);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin: 8px 0;
+}
+.it-chk h4 {
+  margin: 4px 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* roster: pick one or many students */
+.roster-table .rs-ck {
+  width: 28px;
+  padding-right: 0;
+}
+.roster-table tr.rs-on td {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.rs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 6px 0 8px;
+  padding: 8px;
+  border: 1px solid var(--s0);
+  border-radius: 10px;
+  background: var(--mantle);
+}
+.rs-actions .rs-change {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.rs-actions .rs-change input {
+  width: 130px;
+}
+.rs-actions #rs_note {
+  flex-basis: 100%;
+}
+.btn.danger {
+  color: #fff;
+  background: var(--red);
+  border-color: var(--red);
+}
+.rs-actions select {
+  width: auto;
+  min-width: 0;
+}
+
+/* Logins: schools first, click a school for its mentors */
+.lg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+}
+.lg-sch {
+  border: 1px solid var(--s0);
+  border-radius: 10px;
+  background: var(--mantle);
+}
+.lg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+}
+.lg-name {
+  flex: 1;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 4px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  border-radius: 6px;
+}
+.lg-name:hover {
+  background: var(--s0);
+}
+.lg-car {
+  display: inline-block;
+  width: 12px;
+  color: var(--sub);
+}
+.lg-body {
+  padding: 4px 10px 10px;
+  border-top: 1px solid var(--s0);
+}
+.lg-m {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--s0);
+  flex-wrap: wrap;
+}
+.lg-m:last-of-type {
+  border-bottom: 0;
+}
+.lg-acts {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.lg-found {
+  padding: 4px 0;
+}
+/* IT page: "seeing the calendar the way the admin does" bar */
+#itAsBar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  background: color-mix(in srgb, var(--peach) 22%, var(--bg));
+  color: var(--text);
+  font-size: 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--peach) 45%, transparent);
+}
+#itAsBar .btn.sm {
+  padding: 2px 10px;
+}
+/* IT tools → Admin: admins list */
+.ad-tbl td {
+  vertical-align: top;
+}
+.ad-perms {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+}
+.ad-perms label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+.ad-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.ad-add {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--line, #8884);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ad-add .ad-perms {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.ad-code {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--green, #a6e3a1) 18%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ad-code code {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+/* director Overview */
+.ov-school {
+  margin-bottom: 12px;
+}
+.ov-kpis {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.ov-spark {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 24px;
+  width: 96px;
+  position: relative;
+  vertical-align: middle;
+}
+.ov-spark i {
+  flex: 1;
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+  border-radius: 2px 2px 0 0;
+}
+.ov-spark i.met {
+  background: var(--green);
+}
+.ov-spark i.now {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.ov-spark b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--red);
+}
+.ov-admins {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 10px;
+}
+.ov-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ov-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.ov-recent {
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  padding-top: 6px;
+}
+.chip {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.ov-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.ov-msg textarea {
+  width: 100%;
+  resize: vertical;
+}
+.ov-cur {
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: 6px;
+}
+.ov-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  font-size: 13px;
+}
+.ov-ctl label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+#dirMsgBar {
+  position: sticky;
+  top: 0;
+  z-index: 61;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+  color: var(--text);
+  font-size: 13.5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+/* Director tab: only on the Director page (and IT seeing it as the director) */
+body:not(.dir-on) #viewSeg [data-view='director'] {
+  display: none !important;
+}
+.dir-page {
+  padding: 16px 20px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 1400px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.dir-head {
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dir-kpis {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dir-kpis > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  min-width: 96px;
+}
+.dir-kpis b {
+  font-size: 22px;
+  line-height: 1.1;
+}
+.dir-kpis b small {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.dir-kpis span {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.dir-tabs {
+  margin: 0 !important;
+}
+.dir-page #ov_body {
+  padding: 14px 16px;
+}

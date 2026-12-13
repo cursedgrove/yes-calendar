@@ -1,0 +1,197 @@
+/*
+ * seasonal.css
+ * Seasonal decorations, theme picker, the new-version bar.
+ */
+/* seasonal decorations + theme picker */
+#decor {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+.tp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tp-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--s1);
+  background: var(--base);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.tp-item:hover {
+  border-color: var(--accent);
+}
+.tp-item.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.tp-sw {
+  width: 34px;
+  height: 24px;
+  border-radius: 6px;
+  flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: linear-gradient(var(--a) 0 35%, var(--b) 35% 100%);
+  position: relative;
+}
+.tp-sw::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.tp-mix {
+  background: conic-gradient(#c0392b 0 25%, #ff8a1f 0 50%, #d64f7a 0 75%, #0e7ea8 0);
+}
+.tp-mix::after {
+  display: none;
+}
+.tp-decor button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+/* a little seasonal trim under the top bar */
+html[data-season] .topbar {
+  position: relative;
+}
+html[data-season='christmas'] .topbar {
+  box-shadow: inset 0 -4px 0 0 transparent;
+  border-bottom: 4px solid transparent;
+  border-image: repeating-linear-gradient(
+      45deg,
+      #c0392b 0 10px,
+      #ffffff 10px 20px,
+      #1f7a3a 20px 30px,
+      #ffffff 30px 40px
+    )
+    4;
+}
+html[data-season='halloween'] .topbar {
+  border-bottom: 4px solid transparent;
+  border-image: repeating-linear-gradient(45deg, #ff8a1f 0 10px, #16111b 10px 20px) 4;
+}
+html[data-season='spring'] .topbar {
+  border-bottom: 4px solid transparent;
+  border-image: linear-gradient(90deg, #f7b2c8, #fde68a, #a7e3b5, #b9d4f5, #d9b8f0) 4;
+}
+html[data-season='fall'] .topbar {
+  border-bottom: 4px solid transparent;
+  border-image: linear-gradient(90deg, #b8331f, #d9822b, #e6b13a, #6b7f2a, #8e4b5e) 4;
+}
+html[data-season='winter'] .topbar {
+  border-bottom: 4px solid transparent;
+  border-image: repeating-linear-gradient(
+      45deg,
+      #cfe3f5 0 10px,
+      #ffffff 10px 20px,
+      #8fb8de 20px 30px,
+      #ffffff 30px 40px
+    )
+    4;
+}
+html[data-season='summer'] .topbar {
+  border-bottom: 4px solid transparent;
+  border-image: linear-gradient(90deg, #ffd166, #ff9f1c, #0e7ea8, #4fb3d9) 4;
+}
+/* seasonal themes: top bar buttons like Classic (light text on the colored bar) */
+html[data-season]:not([data-season='']) .topbar .btn,
+html[data-season]:not([data-season='']) .topbar .seg button {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: var(--topbar-text);
+}
+html[data-season]:not([data-season='']) .topbar .btn:hover,
+html[data-season]:not([data-season='']) .topbar .seg button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+html[data-season]:not([data-season='']) .topbar .seg button.on {
+  background: #fff;
+  color: var(--topbar);
+  border-color: #fff;
+  font-weight: bold;
+}
+html[data-season]:not([data-season='']) .search input {
+  background: #fff;
+  color: #222;
+  border: 1px solid #fff;
+}
+html[data-season]:not([data-season='']) .topbar .who-btn {
+  color: var(--topbar-text);
+}
+/* new version banner */
+.site-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #b54708;
+  color: #fff;
+  font-size: 13px;
+  font-weight: bold;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  max-width: calc(100% - 24px);
+}
+.site-notice .muted {
+  color: #ffe7cc;
+  font-weight: normal;
+}
+.notice-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+.notice-pop > div {
+  background: var(--base);
+  color: var(--text);
+  border: 2px solid #b54708;
+  border-radius: 10px;
+  padding: 18px 20px;
+  max-width: 420px;
+  width: calc(100% - 40px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.notice-pop h3 {
+  margin: 0 0 8px;
+  color: #b54708;
+}
+.upd-bar {
+  position: fixed;
+  left: 50%;
+  top: 52px;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--base);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 8px 10px 8px 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  font-size: 14px;
+}

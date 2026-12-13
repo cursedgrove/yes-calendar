@@ -1,0 +1,873 @@
+/*
+ * looks.css
+ * The plain / hand-built look and Abel's private theme. Overrides the files above.
+ */
+/* ---- plain look (less "designed") ---- */
+html,
+body {
+  font:
+    13px/1.45 'Segoe UI',
+    Tahoma,
+    Verdana,
+    Arial,
+    sans-serif;
+}
+:root,
+[data-theme] {
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.btn,
+.seg,
+.seg button,
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea,
+.card,
+.m-stat,
+.m-week,
+.m-list,
+.modal,
+.popover,
+.search-results,
+.set-sec,
+.ins-stat,
+.toast,
+.chip,
+.tev,
+.pill,
+.ms-acts button,
+.out-opt span,
+.ob,
+.hist > div,
+.auth-card,
+.ms-av,
+.mnum,
+.dh .dd,
+.mini-grid .d,
+.mini-grid .d.today,
+.swatch,
+.wdays button,
+.iconbtn,
+.m-hero {
+  border-radius: 3px !important;
+}
+.btn {
+  padding: 4px 10px;
+  background: var(--s0);
+}
+.btn.primary {
+  font-weight: normal;
+}
+.create {
+  align-self: stretch;
+  box-shadow: none;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 3px;
+}
+.create span {
+  display: none;
+}
+.card h4,
+.m-stat .lbl,
+.mhead div,
+.dh .dw,
+.ins-stat .l,
+.roster-table th,
+.ag-date .w {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-weight: bold;
+}
+.card h4 {
+  font-size: 12px;
+  color: var(--text);
+}
+.modal-wrap {
+  backdrop-filter: none;
+  background: rgba(0, 0, 0, 0.5);
+}
+.seg {
+  padding: 0;
+  background: none;
+  gap: 2px;
+}
+.seg button {
+  border: 1px solid var(--s1);
+  border-radius: 3px;
+  padding: 4px 9px;
+}
+.seg button.on {
+  box-shadow: none;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  font-weight: normal;
+}
+.brand {
+  font-size: 16px;
+  font-weight: bold;
+}
+.title-btn {
+  font-size: 16px;
+}
+.pop-row .ic {
+  display: none;
+}
+.pop-title .sq {
+  border-radius: 0;
+}
+.toast {
+  background: var(--s0);
+  color: var(--text);
+  border: 1px solid var(--s1);
+  animation: none;
+}
+.toast button,
+[data-theme='mocha'] .toast button {
+  color: var(--accent);
+}
+.tev {
+  box-shadow: none;
+}
+.dh .dd {
+  font-size: 20px;
+  width: 34px;
+  height: 34px;
+}
+.mhead div {
+  text-align: left;
+}
+.auth {
+  background: var(--crust);
+}
+/* mentoring */
+.mentor {
+  gap: 12px;
+}
+.m-stats {
+  gap: 8px;
+}
+.m-stat {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 8px 10px;
+}
+.m-stat .big {
+  font-size: 18px;
+}
+.m-stat .lbl {
+  font-size: 12px;
+  color: var(--text);
+}
+.pbar {
+  height: 9px;
+  background: var(--s0);
+  border: 1px solid var(--s1);
+  margin-top: 2px;
+}
+.pbar div {
+  height: 100%;
+}
+.m-days {
+  height: 110px;
+}
+.m-day .b {
+  border-radius: 0;
+  max-width: 40px;
+}
+.m-list h3 {
+  font-size: 13px;
+  padding: 8px 10px;
+  background: var(--s0);
+}
+.ms-row {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  padding: 6px 10px;
+  gap: 8px;
+}
+.m-log .ms-row {
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+}
+.ms-av {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+  font-weight: normal;
+}
+.ms-acts {
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.ms-acts button {
+  width: auto;
+  height: auto;
+  padding: 2px 6px;
+  font-size: 12px;
+  background: var(--s0);
+}
+.ob {
+  background: none !important;
+  padding: 0;
+  color: var(--c);
+  font-weight: bold;
+}
+.flag {
+  color: var(--red);
+  font-weight: bold;
+}
+.out-opt span {
+  padding: 3px 8px;
+}
+.m-hero {
+  border-style: solid;
+}
+@media (max-width: 560px) {
+  .ms-row {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+}
+
+.tev[data-key^='ci-'] {
+  opacity: 1;
+}
+.due-over {
+  color: var(--red);
+  font-weight: bold;
+}
+.m-closed {
+  border: 1px solid var(--s1);
+  border-left: 4px solid var(--o1);
+  background: var(--s0);
+  padding: 8px 10px;
+}
+.ms-info .pull {
+  font-size: 12px;
+  color: var(--sub1);
+  margin-top: 1px;
+}
+.ms-acts .g-done {
+  color: var(--green);
+  border-color: var(--green);
+}
+.m-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.m-stat.g-soon {
+  border-color: var(--yellow);
+}
+.m-stat.g-soon .big {
+  color: var(--yellow);
+}
+.due-today {
+  color: var(--peach);
+  font-weight: bold;
+}
+.set-row input[type='color'] {
+  width: 46px;
+  height: 26px;
+  border: 1px solid var(--s1);
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* ---- "human" pass: classic, hand-built look ---- */
+:root {
+  --today-bg: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+html,
+body {
+  font-size: 13px;
+}
+.app {
+  grid-template-columns: 232px 1fr;
+  grid-template-rows: 44px 1fr;
+}
+.topbar {
+  background: var(--topbar, var(--mantle));
+  color: var(--topbar-text, var(--text));
+  border-bottom: 1px solid var(--s1);
+  gap: 6px;
+  padding: 0 8px;
+}
+.brand img {
+  display: none;
+}
+.brand {
+  font-size: 15px;
+  margin-right: 8px;
+  letter-spacing: 0;
+}
+.title-btn {
+  font-size: 15px;
+  font-weight: bold;
+  color: inherit;
+}
+.title-btn:hover {
+  background: none;
+  text-decoration: underline;
+}
+.navarrows .iconbtn {
+  font-size: 18px;
+  width: 26px;
+  height: 26px;
+  color: inherit;
+}
+[data-skin='classic'] .topbar .btn,
+[data-skin='classic'] .topbar .seg button,
+[data-skin='iyt'] .topbar .btn,
+[data-skin='iyt'] .topbar .seg button {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+[data-skin='classic'] .topbar .btn:hover,
+[data-skin='classic'] .topbar .seg button:hover,
+[data-skin='iyt'] .topbar .btn:hover,
+[data-skin='iyt'] .topbar .seg button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+[data-skin='classic'] .topbar .seg button.on,
+[data-skin='iyt'] .topbar .seg button.on {
+  background: #fff;
+  color: var(--topbar);
+  border-color: #fff;
+  font-weight: bold;
+}
+[data-skin='classic'] .topbar .iconbtn:hover,
+[data-skin='iyt'] .topbar .iconbtn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+[data-skin='classic'] .search input,
+[data-skin='iyt'] .search input {
+  background: #fff;
+  color: #222;
+  border: 1px solid #fff;
+}
+.search input {
+  width: 190px;
+  padding: 4px 8px;
+}
+/* sidebar: plain lists, no boxed cards */
+.sidebar {
+  padding: 10px;
+  gap: 10px;
+  background: var(--mantle);
+}
+.card {
+  background: none !important;
+  border: 0 !important;
+  border-top: 1px solid var(--s1) !important;
+  padding: 8px 0 0 !important;
+}
+.card h4 {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.upnext .bar {
+  display: none;
+}
+.upnext {
+  gap: 6px;
+}
+.upnext .in {
+  color: var(--text);
+  font-weight: normal;
+  font-size: 12px;
+}
+.sb-head {
+  border-top: 1px solid var(--s1);
+  padding-top: 8px;
+  color: var(--text);
+  font-size: 12px;
+}
+.mini-grid .d {
+  aspect-ratio: auto;
+  padding: 2px 0;
+  border-radius: 0 !important;
+}
+.mini-grid .d.today {
+  background: none;
+  color: var(--accent);
+  font-weight: bold;
+  outline: 1px solid var(--accent);
+}
+.mini-grid .d.inr {
+  background: var(--s0);
+}
+.mini-grid .d.has::after {
+  display: none;
+}
+.mini-grid .d.has {
+  font-weight: bold;
+}
+.mini-head {
+  font-size: 12px;
+}
+/* day headers: "Wed 18" on one line */
+.dh {
+  padding: 5px 2px;
+}
+.dh .dw,
+.dh .dd {
+  display: inline;
+  font-size: 13px;
+  font-weight: normal;
+  color: var(--text);
+  width: auto;
+  height: auto;
+  margin: 0;
+  background: none !important;
+}
+.dh .dd {
+  margin-left: 4px;
+}
+.dh.today {
+  background: var(--today-bg);
+}
+.dh.today .dw,
+.dh.today .dd {
+  font-weight: bold;
+  color: var(--text);
+}
+.dh .busy {
+  font-size: 11px;
+}
+.tg-hours div {
+  font-size: 10px;
+}
+/* month: number top-right, today tinted */
+.mcell {
+  padding: 2px 4px;
+}
+.mnum {
+  align-self: flex-end;
+  font-weight: normal;
+  padding: 0 2px;
+  height: auto;
+  min-width: 0;
+  color: var(--sub);
+}
+.mnum.today {
+  background: none;
+  color: var(--text);
+  font-weight: bold;
+}
+.mcell.is-today {
+  background: var(--today-bg);
+}
+.mhead div {
+  padding: 4px 6px;
+  font-size: 12px;
+}
+/* events: lighter fill with a solid left edge */
+.tev {
+  background: color-mix(in srgb, var(--c) 45%, var(--base));
+  color: var(--text);
+  border: 0;
+  border-left: 3px solid var(--c);
+  padding: 2px 4px;
+}
+.tev .tm {
+  opacity: 0.75;
+}
+.chip.allday {
+  background: color-mix(in srgb, var(--c) 55%, var(--base));
+  color: var(--text);
+  font-weight: normal;
+  border-left: 3px solid var(--c);
+}
+.chip .dot {
+  border-radius: 0;
+  width: 7px;
+  height: 7px;
+}
+.nowline {
+  height: 1px;
+}
+.nowline::before {
+  width: 7px;
+  height: 7px;
+  left: -3px;
+  top: -3px;
+}
+/* toasts bottom-right, plain */
+.toasts {
+  left: auto;
+  right: 14px;
+  transform: none;
+  align-items: flex-end;
+}
+.toast {
+  font-weight: normal;
+  padding: 7px 10px;
+}
+.modal .m-head h2 {
+  font-size: 15px;
+}
+.title-in {
+  font-size: 16px !important;
+}
+
+.simple-set {
+  gap: 4px;
+}
+.simple-set h3 {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--s1);
+  padding-bottom: 3px;
+}
+.simple-set h3:first-child {
+  margin-top: 0;
+}
+.simple-set .set-row {
+  padding: 2px 0;
+  font-size: 13px;
+}
+.simple-set label.set-row {
+  cursor: pointer;
+}
+.simple-set select {
+  min-width: 130px;
+}
+.set-more summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 2px 0;
+}
+.set-more {
+  padding-left: 10px;
+  border-left: 2px solid var(--s1);
+  margin: 2px 0;
+}
+.set-more[open] {
+  padding-bottom: 4px;
+}
+
+/* Abel's private theme: Japanese horror, late-90s / 2000s VHS tape look */
+html[data-skin='japan'] .topbar {
+  border-bottom: 0;
+}
+html[data-skin='japan'] .topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(90deg, transparent, #8f1515 15%, #5a0b0b 50%, #8f1515 85%, transparent);
+}
+html[data-skin='japan'] .brand span,
+html[data-skin='japan'] h1,
+html[data-skin='japan'] h2,
+html[data-skin='japan'] h3 {
+  font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Noto Serif', Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.6px;
+  text-shadow:
+    -1px 0 rgba(255, 40, 40, 0.45),
+    1px 0 rgba(60, 220, 220, 0.35);
+}
+html[data-skin='japan'] .brand span {
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-size: 15px;
+}
+html[data-skin='japan'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 38;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+html[data-skin='japan'] body::after {
+  content: '';
+  position: fixed;
+  inset: -50%;
+  pointer-events: none;
+  z-index: 39;
+  opacity: 0.09;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.9) 0 1px, transparent 1px 3px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+html[data-skin='japan'][data-decor='animated'] body::after {
+  animation: yh-grain 0.5s steps(4) infinite;
+}
+html[data-skin='japan'][data-decor='animated'] .brand span,
+html[data-skin='japan'][data-decor='animated'] .m-head h2 {
+  animation: yh-flicker 9s infinite;
+}
+html[data-skin='japan'][data-decor='off'] body::after,
+html[data-skin='japan'][data-decor='off'] body::before {
+  display: none;
+}
+@keyframes yh-grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-3%, 2%);
+  }
+  50% {
+    transform: translate(2%, -3%);
+  }
+  75% {
+    transform: translate(-2%, -1%);
+  }
+  100% {
+    transform: translate(1%, 3%);
+  }
+}
+@keyframes yh-flicker {
+  0%,
+  91%,
+  93.5%,
+  96%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  92% {
+    opacity: 0.35;
+    transform: translateX(2px) skewX(-6deg);
+  }
+  95% {
+    opacity: 0.6;
+    transform: translateX(-1px);
+  }
+}
+html[data-skin='japan'] .btn.primary {
+  background: #6e0f0f;
+  border-color: #3d0707;
+  color: #ece5da;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.5);
+}
+html[data-skin='japan'] .btn.primary:hover {
+  background: #8f1515;
+}
+html[data-skin='japan'] ::selection {
+  background: #8f1515;
+  color: #fff;
+}
+html[data-skin='japan'] .search input {
+  background: #111516;
+  color: var(--text);
+  border: 1px solid #2c3334;
+}
+.tp-acc {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 4px;
+}
+.tp-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--s1);
+  cursor: pointer;
+  padding: 0;
+  font-size: 11px;
+  color: var(--sub);
+  background: var(--s0);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex: none;
+}
+.tp-dot[data-acc=''] {
+  width: auto;
+  border-radius: 12px;
+  padding: 0 9px;
+}
+.tp-dot.on {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.tp-own {
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+}
+.tp-own input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+}
+html[data-skin='iyt'] .topbar {
+  border-bottom: 3px solid #ffbc57;
+}
+.more-menu {
+  position: relative;
+  display: inline-block;
+}
+.more-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.more-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  background: var(--base);
+  border: 1px solid var(--s1);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  padding: 4px;
+}
+.more-pop .btn {
+  border: 0;
+  background: none;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 0;
+}
+.more-pop .btn:hover {
+  background: var(--s0);
+}
+/* a plainer, squarer look (not on Abel's horror theme) */
+html:not([data-skin='japan'])
+  :is(
+    .m-list,
+    .m-stat,
+    .m-week,
+    .m-away,
+    .tile,
+    .kpi,
+    .m-hero,
+    .set-sec,
+    .rec-box,
+    .note-box,
+    .popover,
+    .search-results,
+    .qbar,
+    .qbar-sm,
+    .upd-bar,
+    .toast,
+    .create,
+    .it-chk,
+    .m-closed,
+    .more-pop,
+    .sw-list,
+    .lg
+  ) {
+  border-radius: 2px;
+}
+html:not([data-skin='japan']) :is(.btn, .seg, input, select, textarea, .chip, .pill, .iconbtn) {
+  border-radius: 3px;
+}
+html:not([data-skin='japan']) .seg button {
+  border-radius: 0;
+}
+html:not([data-skin='japan']) .modal {
+  border-radius: 4px;
+}
+html:not([data-skin='japan']) :is(.team-tbl, .roster-table) td,
+html:not([data-skin='japan']) :is(.team-tbl, .roster-table) th {
+  padding: 4px 8px;
+}
+html:not([data-skin='japan']) .team-tbl {
+  font-size: 13.5px;
+}
+html:not([data-skin='japan']) :is(.team-tbl, .roster-table) thead th {
+  border-bottom: 2px solid var(--s2);
+}
+html[data-skin='iyt'] .brand img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+}
+html[data-skin='iyt'] .brand {
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  gap: 7px;
+}
+#fixBars {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(560px, 94vw);
+}
+.fix-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #1f7a3a;
+  color: #fff;
+  padding: 12px 14px;
+  border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+  border-left: 6px solid #ffbc57;
+  animation: fixIn 0.35s ease-out;
+}
+.fix-ic {
+  font-size: 22px;
+  font-weight: 800;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.fix-tx {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.fix-tx b {
+  font-size: 15.5px;
+}
+.fix-what {
+  opacity: 0.9;
+  font-style: italic;
+}
+.fix-bar .btn {
+  background: #fff !important;
+  color: #1f7a3a !important;
+  border: 0 !important;
+  font-weight: 700;
+  flex: none;
+}
+@keyframes fixIn {
+  0% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(3px);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}

@@ -1,0 +1,550 @@
+/*
+ * views.css
+ * Month, week/day, agenda and year views, the event popup.
+ */
+/* month */
+.month {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.mhead {
+  display: grid;
+  grid-template-columns: var(--cols);
+  border-bottom: 1px solid var(--s0);
+}
+.mhead div {
+  padding: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sub);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+.mgrid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: var(--cols);
+  grid-auto-rows: 1fr;
+  min-height: 0;
+}
+.mcell {
+  border-right: 1px solid var(--s0);
+  border-bottom: 1px solid var(--s0);
+  padding: 3px 4px;
+  overflow: hidden;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: default;
+}
+.mcell.out {
+  background: var(--off);
+}
+.mcell.out .mnum {
+  color: var(--o0);
+}
+.mcell.drop {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.mcell.wkend {
+  background: color-mix(in srgb, var(--mantle) 50%, transparent);
+}
+.mnum {
+  align-self: center;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 12px !important;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  flex: none;
+}
+.mnum:hover {
+  background: var(--s0);
+}
+.mnum.today {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.wkno {
+  border-right: 1px solid var(--s0);
+  border-bottom: 1px solid var(--s0);
+  font-size: 10px;
+  color: var(--o1);
+  text-align: center;
+  padding-top: 8px;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  flex: none;
+}
+.chip:hover {
+  background: var(--s0);
+}
+.chip .t {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.chip .n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip.allday {
+  background: var(--c);
+  color: var(--evtext);
+  font-weight: 600;
+}
+.chip.allday:hover {
+  filter: brightness(1.07);
+  background: var(--c);
+}
+.chip.cont-l {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  margin-left: -4px;
+}
+.chip.cont-r {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  margin-right: -4px;
+}
+.chip.past {
+  opacity: 0.55;
+}
+.chip.task-chip .n {
+  color: var(--text);
+}
+.chip.task-chip.done .n {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.chip.holiday {
+  background: color-mix(in srgb, var(--yellow) 22%, transparent);
+  color: var(--text);
+  font-weight: 500;
+}
+.more-link {
+  font-size: 12px;
+  color: var(--sub);
+  padding: 0 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.more-link:hover {
+  color: var(--text);
+}
+
+/* time grid */
+.tg {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  --hour: 48px;
+}
+.tg-head,
+.tg-allday {
+  display: grid;
+  grid-template-columns: 58px repeat(var(--n), 1fr);
+  padding-right: var(--sbw, 0px);
+}
+.tg-head {
+  border-bottom: 1px solid var(--s0);
+}
+.dh {
+  padding: 6px 4px 8px;
+  text-align: center;
+  cursor: pointer;
+}
+.dh .dw {
+  font-size: 11px;
+  color: var(--sub);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.dh .dd {
+  font-size: 24px;
+  font-weight: 500;
+  width: 42px;
+  height: 42px;
+  margin: 2px auto 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.dh:hover .dd {
+  background: var(--s0);
+}
+.dh.today .dw {
+  color: var(--accent);
+}
+.dh.today .dd {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.dh .busy {
+  font-size: 10px;
+  color: var(--o1);
+  margin-top: 2px;
+}
+.tg-gutter {
+  font-size: 10px;
+  color: var(--o1);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 4px;
+}
+.tg-allday {
+  border-bottom: 1px solid var(--s0);
+  max-height: 130px;
+  overflow: auto;
+}
+.adcol {
+  border-left: 1px solid var(--s0);
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 26px;
+  min-width: 0;
+}
+.tg-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+}
+.tg-body {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  position: relative;
+  height: calc(var(--hour) * 24);
+}
+.tg-hours {
+  position: relative;
+}
+.tg-hours div {
+  position: absolute;
+  right: 8px;
+  font-size: 11px;
+  color: var(--o1);
+  transform: translateY(-50%);
+}
+.tg-cols {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
+}
+.tg-col {
+  position: relative;
+  border-left: 1px solid var(--s0);
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--hour) - 1px),
+      var(--s0) calc(var(--hour) - 1px),
+      var(--s0) var(--hour)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--hour) / 2 - 1px),
+      color-mix(in srgb, var(--s0) 45%, transparent) calc(var(--hour) / 2 - 1px),
+      color-mix(in srgb, var(--s0) 45%, transparent) calc(var(--hour) / 2),
+      transparent calc(var(--hour) / 2),
+      transparent var(--hour)
+    );
+}
+.tg-col .offhrs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--off);
+  pointer-events: none;
+}
+.tev {
+  position: absolute;
+  border-radius: 7px;
+  padding: 3px 6px;
+  font-size: 12px;
+  line-height: 1.25;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--c);
+  color: var(--evtext);
+  border: 1px solid color-mix(in srgb, var(--base) 70%, transparent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  z-index: 2;
+}
+.tev:hover {
+  filter: brightness(1.06);
+  z-index: 5;
+}
+.tev b {
+  font-weight: 650;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tev .tm {
+  opacity: 0.82;
+  font-size: 11px;
+}
+.tev.short {
+  padding-top: 1px;
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tev.short b {
+  display: inline;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tev.short .tm {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tev.free {
+  background: color-mix(in srgb, var(--c) 30%, var(--base));
+  color: var(--text);
+  border: 1px dashed var(--c);
+}
+.tev.past {
+  opacity: 0.6;
+}
+.tev.dragging {
+  opacity: 0.85;
+  z-index: 20;
+  box-shadow: var(--shadow);
+  cursor: grabbing;
+}
+.tev.ghost {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  border: 2px solid var(--accent);
+  color: var(--text);
+  pointer-events: none;
+  z-index: 15;
+}
+.tev .rz {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+  cursor: ns-resize;
+}
+.tev .ck {
+  font-size: 10px;
+  opacity: 0.8;
+}
+.nowline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--red);
+  z-index: 8;
+  pointer-events: none;
+}
+.nowline::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+/* agenda */
+.agenda {
+  overflow: auto;
+  height: 100%;
+  padding: 10px 24px 40px;
+}
+.ag-day {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--s0);
+}
+.ag-date {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  cursor: pointer;
+}
+.ag-date .n {
+  font-size: 26px;
+  font-weight: 600;
+  width: 42px;
+  text-align: center;
+}
+.ag-date.today .n {
+  color: var(--accent);
+}
+.ag-date .w {
+  font-size: 12px;
+  color: var(--sub);
+  text-transform: uppercase;
+}
+.ag-item {
+  display: grid;
+  grid-template-columns: 150px 14px 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ag-item:hover {
+  background: var(--s0);
+}
+.ag-item .time {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.ag-item .loc {
+  color: var(--sub);
+  font-size: 12px;
+}
+.ag-empty {
+  padding: 50px;
+  text-align: center;
+  color: var(--sub);
+}
+
+/* year */
+.year {
+  overflow: auto;
+  height: 100%;
+  padding: 16px 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 22px 30px;
+  align-content: start;
+}
+.ym h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.ym h3:hover {
+  color: var(--accent);
+}
+.ym .mini-grid .d {
+  font-size: 11px;
+}
+.ym .d.h1 {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.ym .d.h2 {
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.ym .d.h3 {
+  background: color-mix(in srgb, var(--accent) 62%, transparent);
+  color: var(--on-accent);
+}
+
+/* popover */
+.popover {
+  position: fixed;
+  z-index: 70;
+  width: 380px;
+  max-width: 94vw;
+  background: var(--base);
+  border: 1px solid var(--s1);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.pop-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 6px 6px 0;
+}
+.pop-body {
+  padding: 4px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.pop-title {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.pop-title .sq {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--c);
+  margin-top: 6px;
+  flex: none;
+}
+.pop-title h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pop-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: var(--sub1);
+  font-size: 13px;
+}
+.pop-row .ic {
+  width: 14px;
+  text-align: center;
+  flex: none;
+  color: var(--sub);
+}
+.pop-row .desc {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cl-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 0;
+}
+.cl-item.done span {
+  text-decoration: line-through;
+  color: var(--o1);
+}
+.day-list .chip {
+  padding: 4px 6px;
+}
