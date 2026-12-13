@@ -35,10 +35,10 @@ const itAgo = (iso) => {
 const itCall = (body) => syncCall(body);
 async function openIT(tab, quick) {
   // quick: show what we have right away (IT tools button, switching tabs)
-  if (!syncOn()) return toast('Sign in with the IT code first.');
+  if (!syncOn()) return toast('Sign in with the I.T. code first.');
   if (tab) IT.tab = tab;
   openModal(
-    `<div class="m-head"><h2>IT tools</h2><button class="iconbtn" data-x>✕</button></div>
+    `<div class="m-head"><h2>I.T. tools</h2><button class="iconbtn" data-x>✕</button></div>
     <div class="seg it-tabs">${IT_TABS.map(([k, l]) => `<button data-itab="${k}" class="${IT.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="m-body" id="it_body"><p class="muted">Checking...</p></div>`,
     'lg',
@@ -152,7 +152,14 @@ async function itUpdatesTab(el) {
       ? `<div class="it-chk"><h4>Update waiting</h4>
       <div><b>${esc(title)}</b></div>
       <div class="muted sm">Made ${esc(itAgo(br.commit.commit.author.date))}${whenTxt ? ` · scheduled to go live around <b>${esc(whenTxt)}</b>` : ''}</div>
-      <div class="muted sm">Pages: ${files.length ? files.map(esc).join(', ') : "(no changes from what's live)"}</div>
+      <div class="muted sm">${files.length ? `<details><summary>${files.length} file${files.length === 1 ? '' : 's'} changed</summary>${files.map(esc).join('<br>')}</details>` : "(no changes from what's live)"}</div>
+      <label class="field" style="display:block;margin-top:8px"><span>Message on GitHub (what this update changes)</span>
+        <textarea id="up_note" rows="3" style="width:100%;margin-top:4px" placeholder="What changed, in your words">${esc(
+          msg
+            .replace(/^Goes live by: .*$/m, '')
+            .replace(/\n*Co-Authored-By:[\s\S]*$/, '')
+            .trim(),
+        )}</textarea></label>
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn primary" id="up_go" ${tok ? '' : 'disabled'}>Push it live now</button>
       <span class="muted sm">${tok ? 'Goes live now instead of on schedule.' : 'Add a GitHub token below first.'}</span></div>
       <div id="up_msg" class="sm" style="margin-top:6px"></div></div>`
@@ -229,7 +236,10 @@ async function itUpdatesTab(el) {
         const mc = await gh('/git/commits/' + main.object.sha);
         const nt = await gh('/git/trees', 'POST', { base_tree: mc.tree.sha, tree: changes });
         const nc = await gh('/git/commits', 'POST', {
-          message: pc.message.replace(/^Goes live by: .*$/m, '').trim() + '\n\nPushed live by hand from the IT page.',
+          // your own words if you wrote some, otherwise the waiting update's message
+          message:
+            ($('#up_note')?.value.trim() || pc.message.replace(/^Goes live by: .*$/m, '').trim()) +
+            '\n\nPushed live from the I.T. page.',
           tree: nt.sha,
           parents: [main.object.sha],
         });
@@ -331,9 +341,9 @@ async function itAdminTab(el, shown = '') {
         .join('')}</select></label>
       <label class="field"><span>School shown</span><select id="ad_s"><option value="">(keep theirs)</option><option value="*" ${cf.school === '*' ? 'selected' : ''}>${sites.length > 2 ? 'All schools' : 'Both schools'}</option>${sites.map((x) => `<option value="${esc(x)}" ${cf.school === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
     </div>
-    <div class="field"><span>Days the IYT room is closed <span class="muted sm">(${cf.closures ? 'set by IT' : "blank: keep the admin's list"})</span></span><div id="ad_cl"></div>
+    <div class="field"><span>Days the IYT room is closed <span class="muted sm">(${cf.closures ? 'set by I.T.' : "blank: keep the admin's list"})</span></span><div id="ad_cl"></div>
       <div class="row" style="gap:6px;flex-wrap:wrap"><input type="date" id="ad_cs"><span class="muted">to</span><input type="date" id="ad_ce"><input id="ad_cn" placeholder="label (ex: Winter break)" style="flex:1;min-width:140px"><button class="btn" id="ad_cadd">Add</button><button class="linkbtn sm" id="ad_cmine">Start from this calendar's list</button></div></div>
-    <div class="row" style="gap:8px"><button class="btn primary" id="ad_save">Save for the admin</button><button class="btn" id="ad_clear">Clear IT's settings</button></div>`;
+    <div class="row" style="gap:8px"><button class="btn primary" id="ad_save">Save for the admin</button><button class="btn" id="ad_clear">Clear I.T.'s settings</button></div>`;
   const drawCl = () => {
     const b = $('#ad_cl');
     if (b)
@@ -510,7 +520,7 @@ function setItAsAdmin(on) {
       ? 'Now seeing it the way the director does.'
       : v
         ? 'Now seeing it the way the admin does.'
-        : 'Back to IT.',
+        : 'Back to I.T.',
   );
 }
 function renderItAs() {
@@ -528,7 +538,7 @@ function renderItAs() {
     bar.id = 'itAsBar';
     document.body.prepend(bar);
   }
-  bar.innerHTML = `<span>IT · seeing the calendar the way the ${itAs() === 'dir' ? 'director' : 'admin'} does</span><button class="btn sm" id="itAsBack">Back to IT</button>`;
+  bar.innerHTML = `<span>I.T. · seeing the calendar the way the ${itAs() === 'dir' ? 'director' : 'admin'} does</span><button class="btn sm" id="itAsBack">Back to I.T.</button>`;
   $('#itAsBack').onclick = () => setItAsAdmin(false);
 }
 function itShow() {
@@ -1233,14 +1243,14 @@ async function itSecurityTab(el) {
   };
   el.innerHTML = `${r.locked ? '<p style="color:var(--red)"><b>Code sign-ins are paused right now</b> (20 wrong codes in 15 minutes).</p>' : ''}
     <h4 style="margin-top:0">Change a code</h4>
-    <div class="row" style="gap:6px;flex-wrap:wrap"><select id="cd_which"><option value="boss">Admin code</option><option value="it">IT code</option></select><input id="cd_new" style="width:240px" placeholder="new code (10+ characters)"><button class="btn" id="cd_gen">Make one</button><button class="btn primary" id="cd_go">Change it</button></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><select id="cd_which"><option value="boss">Admin code</option><option value="it">I.T. code</option></select><input id="cd_new" style="width:240px" placeholder="new code (10+ characters)"><button class="btn" id="cd_gen">Make one</button><button class="btn primary" id="cd_go">Change it</button></div>
     
     ${
       r.codeChanges.length
         ? `<div class="muted sm" style="margin-top:4px">Changed before: ${r.codeChanges
             .slice()
             .reverse()
-            .map((x) => `${x.which === 'it' ? 'IT' : 'admin'} ${esc(itAgo(x.at))}`)
+            .map((x) => `${x.which === 'it' ? 'I.T.' : 'admin'} ${esc(itAgo(x.at))}`)
             .join(' · ')}</div>`
         : ''
     }
@@ -1253,7 +1263,7 @@ async function itSecurityTab(el) {
   $('#cd_go').onclick = async () => {
     const which = $('#cd_which').value,
       code = $('#cd_new').value.trim();
-    if (!confirm(`Change the ${which === 'it' ? 'IT' : 'admin'} code to "${code}"? Write it down first.`)) return;
+    if (!confirm(`Change the ${which === 'it' ? 'I.T.' : 'admin'} code to "${code}"? Write it down first.`)) return;
     try {
       await itCall({ action: 'it-code-set', which, newCode: code });
       if (which === 'it') {
@@ -1261,7 +1271,7 @@ async function itSecurityTab(el) {
         c.code = code;
         store.set(SYNC_KEY, JSON.stringify(c));
       }
-      toast(`${which === 'it' ? 'IT' : 'Admin'} code changed.`, { duration: 8000 });
+      toast(`${which === 'it' ? 'I.T.' : 'Admin'} code changed.`, { duration: 8000 });
       itSecurityTab(el);
     } catch (e) {
       toast(e.message, { duration: 8000 });

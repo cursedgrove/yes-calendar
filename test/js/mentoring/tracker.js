@@ -196,7 +196,7 @@ async function applyAdminConf(conf) {
   if (conf.startView) store.set('yes.adminStartView', conf.startView);
   if (conf.school) setSchoolView(conf.school === '*' ? '' : conf.school);
   await reload();
-  toast('IT updated settings on this calendar.');
+  toast('I.T. updated settings on this calendar.');
 }
 const sameName = (a, b) =>
   String(a || '')
@@ -751,7 +751,9 @@ function renderMentor() {
               ? '<button class="btn" data-mact="sheetadd">Add / remove students</button><button class="btn" data-mact="share">Shared rosters</button><button class="btn" data-mact="roscheck">Check rosters</button>'
               : '') +
             '<button class="btn" data-mact="report">Print report</button>' +
-            (window.YES_ADMIN?.it && !itAsAdmin() ? '<button class="btn" data-mact="ittools">IT tools</button>' : '') +
+            (window.YES_ADMIN?.it && !itAsAdmin()
+              ? '<button class="btn" data-mact="ittools">I.T. tools</button>'
+              : '') +
             `<details class="more-menu"><summary class="btn">More ▾</summary><div class="more-pop">` +
             '<button class="btn" data-mact="coverage">Coverage</button>' +
             (isDirector() ? '<button class="btn" data-mact="overview">Overview</button>' : '') +
@@ -831,7 +833,7 @@ function renderMentor() {
     if (a === 'sheetadd') return openSheetAdd();
     if (a === 'share') return openShare();
     if (a === 'roscheck') return openRosterCheck();
-    if (a === 'logins') return can('logins') ? openLogins() : toast("You don't have access to logins. Ask IT.");
+    if (a === 'logins') return can('logins') ? openLogins() : toast("You don't have access to logins. Ask I.T.");
     if (a === 'coverage') return openCoverage();
     if (a === 'attendance') return window.YES_ADMIN?.it ? openAttendance() : null; // attendance import: IT page only
     if (a === 'overview') return dirPage() ? setView('director') : openOverview();

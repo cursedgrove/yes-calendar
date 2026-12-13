@@ -198,7 +198,7 @@ async function openReportProblem() {
     ${shot ? `<label class="row" style="gap:6px;align-items:flex-start"><input type="checkbox" id="rp_shot" checked> <span>Include a picture of my screen<br><img src="${shot}" alt="" style="max-width:100%;max-height:160px;border:1px solid var(--s1);border-radius:6px;margin-top:4px"></span></label>` : ''}
     <div class="muted sm">I'll also see your last few clicks so I can figure out what went wrong.</div>
   </div>
-  <div class="m-foot"><button class="btn" data-x>Cancel</button><button class="btn primary" id="rp_send">Send to IT</button></div>`,
+  <div class="m-foot"><button class="btn" data-x>Cancel</button><button class="btn primary" id="rp_send">Send to I.T.</button></div>`,
     'sm',
   );
   $$('#modal [data-x]').forEach((b) => {
@@ -224,10 +224,10 @@ async function openReportProblem() {
         device: deviceName() + ' · ' + (document.title.match(/Reginald[^·]*$/) || [''])[0],
       });
       closeModal();
-      toast('Sent to IT. Thanks!');
+      toast('Sent to I.T. Thanks!');
     } catch (e) {
       b.disabled = false;
-      b.textContent = 'Send to IT';
+      b.textContent = 'Send to I.T.';
       toast("Couldn't send: " + e.message);
     }
   };
@@ -271,7 +271,7 @@ async function syncCall(body, cfg = syncCfg()) {
       noKey
         ? 'You were signed out. Sign in again with your password.'
         : bossOut
-          ? 'IT signed this computer out. Sign in again with the admin code.'
+          ? 'I.T. signed this computer out. Sign in again with the admin code.'
           : j.error,
     );
   return j;

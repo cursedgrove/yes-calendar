@@ -43,7 +43,7 @@ function adminNote(s) {
   );
 }
 async function saveAdminNote(s, text) {
-  if (typeof can === 'function' && !can('notes')) throw new Error("You don't have access to notes. Ask IT.");
+  if (typeof can === 'function' && !can('notes')) throw new Error("You don't have access to notes. Ask I.T.");
   await syncCall({ action: 'note-put', mentor: s.mentor || '', student: s.name, note: text });
   SY.noteSig = null;
   await noteRefresh();

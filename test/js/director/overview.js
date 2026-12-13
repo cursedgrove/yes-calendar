@@ -578,7 +578,7 @@ function renderDirector() {
     ['schools', 'Schools'],
     ['activity', 'Activity'],
   ];
-  const who = window.YES_ADMIN?.it ? 'IT (seeing it as the director)' : syncCfg().adminWho || 'Director';
+  const who = window.YES_ADMIN?.it ? 'I.T. (seeing it as the director)' : syncCfg().adminWho || 'Director';
   const st = Mall().students.filter((s) => s.active !== false),
     ws = ymd(startOfWeek(new Date())),
     d14 = ymd(addDays(new Date(), -14));
