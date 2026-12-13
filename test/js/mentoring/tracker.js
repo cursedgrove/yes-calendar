@@ -353,6 +353,11 @@ const msetNow = () => {
       who = helpView();
     Object.assign(st, teamGoal(who));
   }
+  // grade check-ins are the same for everyone (js/settings.js)
+  if (typeof GRADE_CHECKINS === 'object' && GRADE_CHECKINS) {
+    st.gradeEvery = +GRADE_CHECKINS.every || 14;
+    st.gradeAnchor = GRADE_CHECKINS.from || st.gradeAnchor;
+  }
   return st;
 };
 const countsGoal = (c) => (mset().countMode === 'reached' ? c.outcome === 'reached' : true);

@@ -35,3 +35,7 @@ const BELLS = {
 
 // the reasons in the red "Didn't come in" menu: key (saved with the pull-out) -> what people see
 const WHY = { '': "Didn't come in", sport: 'Sport', absent: 'Absent', sick: 'Sick', test: 'Test' };
+
+// grade check-ins for everyone: due every `every` days, counting from one due date (`from`, a Friday).
+// This wins over what each mentor set in Goals. Change it here, then ./stamp.sh and publish.
+const GRADE_CHECKINS = { every: 14, from: '2026-11-13' };
