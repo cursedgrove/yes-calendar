@@ -379,7 +379,7 @@ function adminKicked() {
   setTimeout(() => {
     SY.kicked = false;
     closeModal();
-    showLogin('IT signed this computer out. Sign in again with the admin code.');
+    showLogin('I.T. signed this computer out. Sign in again with the admin code.');
   }, 50);
 }
 function kickedOut(oldCode) {

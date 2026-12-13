@@ -134,7 +134,9 @@ async function mentorSync(c) {
     base = null;
     await reload();
     if (n)
-      toast("New school year: last year's pull-outs were cleared (they're saved in IT's backup).", { duration: 10000 });
+      toast("New school year: last year's pull-outs were cleared (they're saved in I.T.'s backup).", {
+        duration: 10000,
+      });
   }
   // the script answered but without the lists (a busy or cut-off answer): skip this round instead of crashing (Valerie, Dec 9)
   if (remote && remote.ok && (!Array.isArray(remote.students) || !Array.isArray(remote.calls))) {

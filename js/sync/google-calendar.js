@@ -277,7 +277,7 @@ function checkNotice(n) {
   const p = document.createElement('div');
   p.className = 'notice-pop';
   p.setAttribute('role', 'alertdialog');
-  p.innerHTML = `<div><h3>Heads up from IT</h3><div style="font-size:15px;line-height:1.4">${esc(n.text)}</div>${until ? `<div class="muted sm" style="margin-top:6px">Until about ${esc(until)}. Save anything you're typing.</div>` : ''}<div style="text-align:right;margin-top:12px"><button class="btn primary">Got it</button></div></div>`;
+  p.innerHTML = `<div><h3>Heads up from I.T.</h3><div style="font-size:15px;line-height:1.4">${esc(n.text)}</div>${until ? `<div class="muted sm" style="margin-top:6px">Until about ${esc(until)}. Save anything you're typing.</div>` : ''}<div style="text-align:right;margin-top:12px"><button class="btn primary">Got it</button></div></div>`;
   document.body.appendChild(p);
   p.querySelector('button').onclick = () => {
     store.set(k, n.id);

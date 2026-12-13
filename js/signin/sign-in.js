@@ -90,14 +90,14 @@ function showLogin(msg) {
     admin: 'Admin sign in',
     admintest: 'Admin sign in (test)',
     test: 'Test sign in',
-    it: 'IT sign in',
+    it: 'I.T. sign in',
   }[mode];
   const sub = {
     mentor: 'Use your first name and your password. The first time, use the passcode your admin gave you.',
     admin: 'Enter the admin code to see every mentor.',
     director:
-      'Enter your director code (IT gives it to you). You get the director dashboard plus everything on the admin page.',
-    it: 'Enter the IT code. You get everything the admin has, plus status checks, cleanup and backups.',
+      'Enter your director code (I.T. gives it to you). You get the director dashboard plus everything on the admin page.',
+    it: 'Enter the I.T. code. You get everything the admin has, plus status checks, cleanup and backups.',
     admintest: 'Enter the admin code to load the real team, or just look at the sample data.',
     test: 'Pick your name and your students load in. This copy never touches the real calendar.',
   }[mode];
@@ -123,7 +123,7 @@ function showLogin(msg) {
   const codeField =
     mode === 'test'
       ? ''
-      : `<label>${mode === 'mentor' ? 'Password or passcode' : mode === 'it' ? 'IT code' : 'Admin code'}<span class="yl-pass"><input id="yl_code" type="password" autocomplete="current-password" ${mode === 'mentor' ? 'autocapitalize="off" spellcheck="false"' : ''} placeholder="${mode === 'admintest' ? 'optional' : ''}" ${mode === 'admintest' ? '' : 'required'}><button type="button" class="linkbtn" id="yl_show">Show</button></span></label>
+      : `<label>${mode === 'mentor' ? 'Password or passcode' : mode === 'it' ? 'I.T. code' : 'Admin code'}<span class="yl-pass"><input id="yl_code" type="password" autocomplete="current-password" ${mode === 'mentor' ? 'autocapitalize="off" spellcheck="false"' : ''} placeholder="${mode === 'admintest' ? 'optional' : ''}" ${mode === 'admintest' ? '' : 'required'}><button type="button" class="linkbtn" id="yl_show">Show</button></span></label>
       <label class="yl-remember"><input type="checkbox" id="yl_rem" ${L.remember === false ? '' : 'checked'}> Keep me signed in on this computer</label>`;
   el.innerHTML = `<form class="auth-card yl-card" id="yl_form" autocomplete="on">
     <div class="auth-logo"><img src="${$('.brand img')?.src || ''}" alt=""><span>Reginald</span></div>
@@ -134,7 +134,7 @@ function showLogin(msg) {
     ${mode === 'test' ? '' : `<button class="btn primary wide" id="yl_go">${mode === 'admintest' ? 'Sign in' : 'Sign in'}</button>`}
     ${mode === 'mentor' ? '<button type="button" class="linkbtn" id="yl_offline">Use offline for now (nothing gets shared)</button>' : ''}
     ${mode === 'admintest' ? '<button type="button" class="linkbtn" id="yl_sample">Just look at the sample data</button>' : ''}
-    <p class="muted sm yl-foot">${mode === 'test' ? 'Test copy' : mode === 'mentor' ? 'Forgot your password? Your admin can give you a new passcode.' : mode === 'it' ? "Forgot the code? It's in the Apps Script (IT_CODE)." : "Forgot the code? Ask IT. It's in the Apps Script (BOSS_CODE)."}</p>
+    <p class="muted sm yl-foot">${mode === 'test' ? 'Test copy' : mode === 'mentor' ? 'Forgot your password? Your admin can give you a new passcode.' : mode === 'it' ? "Forgot the code? It's in the Apps Script (IT_CODE)." : "Forgot the code? Ask I.T. It's in the Apps Script (BOSS_CODE)."}</p>
   </form>`;
   el.hidden = false;
   $('#app').hidden = true;
@@ -203,7 +203,7 @@ function showLogin(msg) {
         r_mustSet = false;
       if (boss) {
         const p = await syncCall({ action: 'ping', login: true }, { url, code, role: 'boss' });
-        if (mode === 'it' && p.role !== 'it') throw new Error("That's not the IT code.");
+        if (mode === 'it' && p.role !== 'it') throw new Error("That's not the I.T. code.");
         if (mode === 'director' && !(p.role === 'boss' && p.adminRole === 'director'))
           throw new Error("That's not a director code. Admins sign in on the admin page.");
         if (mode !== 'it' && p.role !== 'boss' && p.role !== 'it') throw new Error("That's not the admin code.");
@@ -291,7 +291,13 @@ function renderWho() {
   if (L) b.title = (L.role === 'boss' ? whoLabel() : L.name) + (L.offline ? ' (offline)' : '');
 }
 const whoLabel = () =>
-  loginMode() === 'it' ? (itAs() === 'dir' ? 'Director' : itAsAdmin() ? 'Admin' : 'IT') : syncCfg().adminWho || 'Admin';
+  loginMode() === 'it'
+    ? itAs() === 'dir'
+      ? 'Director'
+      : itAsAdmin()
+        ? 'Admin'
+        : 'I.T.'
+    : syncCfg().adminWho || 'Admin';
 /* ---------- a mentor makes their own password (the admin's passcode is only for the first sign-in) ---------- */
 async function pwCheck() {
   if (loginMode() !== 'mentor' || !syncOn() || syncCfg().role === 'boss' || (!syncCfg().token && !sessCode('token')))
