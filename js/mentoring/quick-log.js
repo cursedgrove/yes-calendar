@@ -1284,7 +1284,7 @@ function openGoals() {
     <label class="field"><span>Call students in again every ___ days after they come in</span><input type="number" min="1" max="90" id="g_every" value="${st.everyDays}" style="width:110px"></label>
     ${
       typeof GRADE_CHECKINS === 'object' && GRADE_CHECKINS
-        ? `<div class="field"><span>Grade check-ins</span><div class="muted sm">Every ${mset().gradeEvery} days, next on ${esc(fmtDateShort(gradeDue()))}. Set for everyone by I.T.</div></div>`
+        ? `<div class="field"><span>Grade check-ins</span><div class="muted sm">${gradeRounds() ? (gradeDue() ? `Next on ${esc(gradeWhen(gradeDue()))}` : 'Next dates not set yet') : `Every ${mset().gradeEvery} days, next on ${esc(fmtDateShort(gradeDue()))}`}. Set for everyone by I.T.</div></div>`
         : `<div class="row"><label class="field"><span>Grade check-ins due every ___ days</span><input type="number" min="1" max="90" id="g_gevery" value="${st.gradeEvery || 14}" style="width:110px"></label>
       <label class="field"><span>A grade check-in Friday</span><input type="date" id="g_ganchor" value="${mset().gradeAnchor || ymd(gradeDue())}"></label></div>`
     }
