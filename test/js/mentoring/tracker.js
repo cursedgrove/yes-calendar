@@ -492,7 +492,34 @@ function upToDate(s, we, weekCalls) {
   return mset().doneMode === 'any' && (weekCalls || []).length > 0;
 }
 /* grade check-ins: due every N days (default 14) on the anchor weekday (a Friday) */
+// the rounds listed in js/settings.js (GRADE_CHECKINS.dates): [{ start, due }], due = last day
+function gradeRounds() {
+  const list = typeof GRADE_CHECKINS === 'object' && GRADE_CHECKINS && GRADE_CHECKINS.dates;
+  if (!Array.isArray(list)) return null;
+  return list
+    .map((x) => String(x).match(/\d{4}-\d{2}-\d{2}/g) || [])
+    .filter((m) => m.length)
+    .map((m) => ({ start: parseD(m[0]), due: parseD(m[m.length - 1]) }))
+    .sort((a, b) => a.due - b.due);
+}
+function gradeRoundOf(due) {
+  return (gradeRounds() || []).find((r) => ymd(r.due) === ymd(due)) || null;
+}
 function gradeDates(from, to) {
+  const rounds = gradeRounds();
+  if (rounds) {
+    const st = mset(),
+      f = startOfDay(from),
+      out = [];
+    for (const r of rounds) {
+      if (r.due < f) continue;
+      if (to && r.start > to) break;
+      if (!to && st.gradeDoneFor && ymd(r.due) === st.gradeDoneFor) continue; // marked done already
+      out.push(r.due);
+      if (!to) break;
+    }
+    return out;
+  }
   const st = mset(),
     n = +st.gradeEvery || 14,
     f = startOfDay(from),
@@ -512,13 +539,21 @@ function gradeDates(from, to) {
   }
   return out;
 }
+// "Thu Dec 3 – Fri Dec 4" for a 2-day round, "Fri Dec 4" for one day
+function gradeWhen(due) {
+  const r = gradeRoundOf(due),
+    one = (d) => `${DAYS[d.getDay()]} ${MONTHS_S[d.getMonth()]} ${d.getDate()}`;
+  return r && ymd(r.start) !== ymd(r.due) ? `${one(r.start)} – ${one(r.due)}` : one(due);
+}
+// next due day, or null when I.T. hasn't listed the next round yet
 function gradeDue(from = new Date()) {
-  return gradeDates(from, null)[0] || startOfDay(from);
+  return gradeDates(from, null)[0] || (gradeRounds() ? null : startOfDay(from));
 }
 // "I did grade check-ins": marks the round that's coming up as done (any time), so the next due date moves on
 async function gradeDoneNow() {
-  const due = gradeDue(),
-    st = mset(),
+  const due = gradeDue();
+  if (!due) return toast("The next grade check-in dates aren't set yet");
+  const st = mset(),
     prev = { gradeLast: st.gradeLast || '', gradeDoneFor: st.gradeDoneFor || '' };
   store.set('yes.gradePrev.' + LS_KEY, JSON.stringify(prev));
   await api('PUT', 'mentor-settings', { gradeLast: ymd(new Date()), gradeDoneFor: ymd(due) });
@@ -694,7 +729,7 @@ function renderMentor() {
   const done = shown.filter(isDone).sort((a, b) => (lastCall(b.id)?.at || '').localeCompare(lastCall(a.id)?.at || ''));
   const pct = active.length ? Math.round((doneAll.length / active.length) * 100) : 0;
   const gDue = gradeDue(isCur ? today : ws),
-    gLeft = dayDiff(today, gDue);
+    gLeft = gDue ? dayDiff(today, gDue) : 99;
   const away = awayList(M().students, M().calls),
     awayIds = new Map(away.map((x) => [x.s.id, x]));
 
@@ -783,7 +818,7 @@ function renderMentor() {
       <div class="m-stat">${hasGoal ? ring(isCur ? todayN : 0, +st.dailyGoal, 'var(--accent)') : ''}<div><div class="lbl">Today</div><div class="big">${isCur ? todayN : '–'}${hasGoal ? `<span class="muted" style="font-size:15px"> / ${st.dailyGoal}</span>` : ''}</div><div class="muted sm">${isCur ? (closedOn(today) ? 'IYT room closed today' : !hasGoal ? 'came in today' : todayN >= st.dailyGoal ? 'Goal met' : `${st.dailyGoal - todayN} more to go`) : 'Viewing another week'}</div></div></div>
       <div class="m-stat">${hasGoal ? ring(weekGoalN, +st.weeklyGoal, 'var(--mauve)') : ''}<div><div class="lbl">This week</div><div class="big">${weekGoalN}${hasGoal ? `<span class="muted" style="font-size:15px"> / ${st.weeklyGoal}</span>` : ''}</div><div class="muted sm">${!hasGoal ? 'came in this week' : !st.weeklyGoal ? 'room closed this week' : weekGoalN >= st.weeklyGoal ? 'Goal met' : `${st.weeklyGoal - weekGoalN} more to go`}${st.openDays < 5 && st.weeklyGoal ? ` (${st.openDays}-day week)` : ''}</div></div></div>
       <div class="m-stat">${ring(doneAll.length, active.length, 'var(--green)')}<div><div class="lbl">Up to date</div><div class="big">${doneAll.length}<span class="muted" style="font-size:15px"> / ${active.length}</span></div><div class="muted sm">${active.length - doneAll.length} due this week</div></div></div>
-      <div class="m-stat ${isCur && gLeft <= 1 ? 'g-soon' : ''}"><div><div class="lbl">Grade check-ins due</div><div class="big">${DAYS[gDue.getDay()]} ${MONTHS_S[gDue.getMonth()]} ${gDue.getDate()}</div><div class="muted sm">${isCur ? (gLeft === 0 ? 'today' : gLeft === 1 ? 'tomorrow' : 'in ' + gLeft + ' days') : ''} · every ${+mset().gradeEvery || 14} days</div>${mset().gradeLast ? `<div class="muted sm">Last done ${fmtDateShort(parseD(mset().gradeLast))}</div>` : ''}${isCur && !IS_ADMIN ? (gradeRecent() ? `<div class="g-ok">✓ Completed ${fmtDateShort(gradeRecent())} <button class="linkbtn sm" id="gUndoBtn" title="Mark them not done">Undo</button></div>` : '<button class="btn sm primary" id="gDoneBtn" style="margin-top:4px">✓ I did grade check-ins</button>') : ''}</div></div>
+      <div class="m-stat ${isCur && gLeft <= 1 ? 'g-soon' : ''}"><div><div class="lbl">Grade check-ins due</div><div class="big">${gDue ? gradeWhen(gDue) : 'Not set yet'}</div><div class="muted sm">${isCur && gDue ? (gLeft === 0 ? 'today' : gLeft === 1 ? 'tomorrow' : 'in ' + gLeft + ' days') : ''} ${gradeRounds() ? '' : '· every ' + (+mset().gradeEvery || 14) + ' days'}</div>${mset().gradeLast ? `<div class="muted sm">Last done ${fmtDateShort(parseD(mset().gradeLast))}</div>` : ''}${isCur && !IS_ADMIN ? (gradeRecent() ? `<div class="g-ok">✓ Completed ${fmtDateShort(gradeRecent())} <button class="linkbtn sm" id="gUndoBtn" title="Mark them not done">Undo</button></div>` : '<button class="btn sm primary" id="gDoneBtn" style="margin-top:4px">✓ I did grade check-ins</button>') : ''}</div></div>
       ${!hasGoal ? '' : ''}<div class="m-stat" ${hasGoal ? '' : 'hidden'}><div><div class="lbl">Goal streak</div><div class="big">${streak()}<span class="muted" style="font-size:15px"> day${streak() === 1 ? '' : 's'}</span></div><div class="muted sm">school days in a row with ${+mset().dailyGoal} ${mset().countMode === 'reached' ? 'who came in' : 'students pulled out'}</div></div></div>
     </div>
     <div class="m-week"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b style="font-size:13px">Pull-outs per day</b><span class="muted sm">${hasGoal ? `goal: ${st.dailyGoal}/day` : ''}</span></div>
@@ -874,8 +909,9 @@ function renderMentor() {
   };
 }
 function gradeReminder() {
-  const d = gradeDue(),
-    left = dayDiff(new Date(), d),
+  const d = gradeDue();
+  if (!d) return;
+  const left = dayDiff(new Date(), d),
     key = 'orbit.gradeToast';
   if (left > 1 || store.get(key) === ymd(new Date())) return;
   store.set(key, ymd(new Date()));
@@ -921,7 +957,7 @@ function renderMentorCard() {
   }
   const left = active.filter((s) => !upToDate(s, we, byS.get(s.id))).length;
   const awayN = awayList(M().students, M().calls).length;
-  el.innerHTML = `<div class="card mentor-card" data-gomentor><h4>Mentoring</h4><div class="row" style="justify-content:space-between"><span>Today <b>${t}${+mset().dailyGoal ? '/' + st.dailyGoal : ''}</b></span><span>Week <b>${goalN(w)}${+mset().weeklyGoal ? '/' + st.weeklyGoal : ''}</b></span></div>${+mset().dailyGoal ? `<div class="mbar"><div style="width:${Math.min(100, (t / Math.max(1, st.dailyGoal)) * 100)}%"></div></div>` : ''}<div class="muted sm" style="margin-top:6px">Grade check-ins due ${DAYS[gradeDue().getDay()]} ${fmtDateShort(gradeDue()).slice(5)}${((n) => (n === 0 ? ' (today)' : n === 1 ? ' (tomorrow)' : ` (in ${n} days)`))(dayDiff(new Date(), gradeDue()))}</div><div class="muted sm">${left ? `${left} student${left > 1 ? 's' : ''} ${left === 1 ? 'is' : 'are'} due this week` : 'Nobody else is due this week'}</div>${awayN ? `<div class="sm" style="color:var(--red)">${awayN} haven't come in for 2+ weeks</div>` : ''}</div>`;
+  el.innerHTML = `<div class="card mentor-card" data-gomentor><h4>Mentoring</h4><div class="row" style="justify-content:space-between"><span>Today <b>${t}${+mset().dailyGoal ? '/' + st.dailyGoal : ''}</b></span><span>Week <b>${goalN(w)}${+mset().weeklyGoal ? '/' + st.weeklyGoal : ''}</b></span></div>${+mset().dailyGoal ? `<div class="mbar"><div style="width:${Math.min(100, (t / Math.max(1, st.dailyGoal)) * 100)}%"></div></div>` : ''}<div class="muted sm" style="margin-top:6px">${gradeDue() ? `Grade check-ins due ${gradeWhen(gradeDue())}${((n) => (n === 0 ? ' (today)' : n === 1 ? ' (tomorrow)' : ` (in ${n} days)`))(dayDiff(new Date(), gradeDue()))}` : 'Next grade check-ins: not set yet'}</div><div class="muted sm">${left ? `${left} student${left > 1 ? 's' : ''} ${left === 1 ? 'is' : 'are'} due this week` : 'Nobody else is due this week'}</div>${awayN ? `<div class="sm" style="color:var(--red)">${awayN} haven't come in for 2+ weeks</div>` : ''}</div>`;
   el.insertAdjacentHTML('beforeend', quickBar('side', true)); // the admin logs sessions from here too
   el.onclick = (e) => {
     if (e.target.closest('[data-qbar]')) return;

@@ -11,6 +11,8 @@ function checkinOccs(rs, re) {
     end = addDays(re, 1);
   {
     for (const d of gradeDates(rs, re)) {
+      const r = gradeRoundOf(d),
+        s0 = r ? r.start : d;
       const ev = {
         id: 'grade-' + ymd(d),
         gradeDue: ymd(d),
@@ -18,7 +20,7 @@ function checkinOccs(rs, re) {
         title: 'Grade check-ins due',
         all_day: true,
         calendar_id: null,
-        start: ymd(d),
+        start: ymd(s0),
         end: ymd(d),
         color: S.settings.ciGrade || '#f9e2af',
         rrule: null,
@@ -30,7 +32,7 @@ function checkinOccs(rs, re) {
         status: 'free',
         starred: false,
       };
-      out.push({ ev, start: d, end: addDays(d, 1), allDay: true, date: ymd(d), key: ev.id });
+      out.push({ ev, start: s0, end: addDays(d, 1), allDay: true, date: ymd(s0), key: ev.id });
     }
   }
   for (const c of M().calls) {
