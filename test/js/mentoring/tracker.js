@@ -496,11 +496,22 @@ function upToDate(s, we, weekCalls) {
 function gradeRounds() {
   const list = typeof GRADE_CHECKINS === 'object' && GRADE_CHECKINS && GRADE_CHECKINS.dates;
   if (!Array.isArray(list)) return null;
-  return list
+  const rounds = list
     .map((x) => String(x).match(/\d{4}-\d{2}-\d{2}/g) || [])
     .filter((m) => m.length)
     .map((m) => ({ start: parseD(m[0]), due: parseD(m[m.length - 1]) }))
     .sort((a, b) => a.due - b.due);
+  // keep going every N days after the last listed round (about 2 years ahead), skipping closed weeks
+  const n = Math.round(+GRADE_CHECKINS.every || 0),
+    last = rounds[rounds.length - 1];
+  if (n > 0 && last) {
+    const len = dayDiff(last.start, last.due);
+    for (let k = 1, d = addDays(last.due, n); k <= Math.ceil(730 / n); k++, d = addDays(d, n)) {
+      if (closedOn(d)) continue;
+      rounds.push({ start: addDays(d, -len), due: d });
+    }
+  }
+  return rounds;
 }
 function gradeRoundOf(due) {
   return (gradeRounds() || []).find((r) => ymd(r.due) === ymd(due)) || null;
