@@ -36,10 +36,12 @@ const BELLS = {
 // the reasons in the red "Didn't come in" menu: key (saved with the pull-out) -> what people see
 const WHY = { '': "Didn't come in", sport: 'Sport', absent: 'Absent', sick: 'Sick', test: 'Test' };
 
-// grade check-ins for everyone. Add each round when the boss picks it: one day ('2027-01-08')
-// or first day to last day ('2027-01-07 to 2027-01-08'). They're due on the last day.
-// This wins over what each mentor set in Goals. Change it here, then ./stamp.sh and publish.
-// (To go back to a fixed schedule instead: const GRADE_CHECKINS = { every: 14, from: '2026-11-13' };)
+// grade check-ins for everyone. Each round is one day ('2027-01-08') or first day to last day
+// ('2027-01-07 to 2027-01-08'); they're due on the last day.
+// After the last round in `dates`, they keep going every `every` days (28 = every 4 weeks), the same
+// days of the week. Closed weeks are skipped. If the boss moves one, add it to `dates`; rounds
+// keep going from the last one listed. Change it here, then ./stamp.sh and publish.
 const GRADE_CHECKINS = {
   dates: ['2026-12-03 to 2026-12-04', '2026-12-31 to 2027-01-01'],
+  every: 28,
 };
