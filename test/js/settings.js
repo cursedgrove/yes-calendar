@@ -42,6 +42,6 @@ const WHY = { '': "Didn't come in", sport: 'Sport', absent: 'Absent', sick: 'Sic
 // days of the week. Closed weeks are skipped. If the boss moves one, add it to `dates`; rounds
 // keep going from the last one listed. Change it here, then ./stamp.sh and publish.
 const GRADE_CHECKINS = {
-  dates: ['2026-12-03 to 2026-12-04', '2026-12-31 to 2027-01-01'],
+  dates: ['2026-12-03 to 2026-12-04', '2027-01-14 to 2027-01-15'],
   every: 28,
 };
