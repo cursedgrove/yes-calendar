@@ -38,10 +38,10 @@ const WHY = { '': "Didn't come in", sport: 'Sport', absent: 'Absent', sick: 'Sic
 
 // grade check-ins for everyone. Each round is one day ('2027-01-08') or first day to last day
 // ('2027-01-07 to 2027-01-08'); they're due on the last day.
-// After the last round in `dates`, they keep going every `every` days (28 = every 4 weeks), the same
+// After the last round in `dates`, they keep going every `every` days (14 = every 2 weeks), the same
 // days of the week. Closed weeks are skipped. If the boss moves one, add it to `dates`; rounds
 // keep going from the last one listed. Change it here, then ./stamp.sh and publish.
 const GRADE_CHECKINS = {
   dates: ['2026-12-03 to 2026-12-04', '2026-12-31 to 2027-01-01'],
-  every: 28,
+  every: 14,
 };
