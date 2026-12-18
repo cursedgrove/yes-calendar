@@ -37,7 +37,7 @@ js/
   ui/             render(), sidebar, popover, lists (tasks/search/calendars), themes
   windows/        event-editor, settings (+ Stats)
   mentoring/      tracker (Mentoring tab), quick-log ("Who came in?", Log a pull-out)
-  features/       attendance (PowerSchool), send-to-team, quick-add, ical
+  features/       attendance (PowerSchool), ps-passes (read/print PowerSchool passes, copy IDs), send-to-team, quick-add, ical
   planner/        import (PDF/Excel), live-read and live-sync (the planner Google Sheet)
   sync/           team-sync (talking to the script), mentor-sync, google-calendar, problem-reports
   signin/         sign-in screen and passwords
