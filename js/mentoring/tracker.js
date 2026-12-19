@@ -808,6 +808,9 @@ function renderMentor() {
             `<details class="more-menu"><summary class="btn">More ▾</summary><div class="more-pop">` +
             '<button class="btn" data-mact="coverage">Coverage</button>' +
             (isDirector() ? '<button class="btn" data-mact="overview">Overview</button>' : '') +
+            (window.YES_ADMIN?.it
+              ? '<button class="btn" data-mact="psread">Read PowerSchool passes</button><button class="btn" data-mact="pspass">Print passes</button><button class="btn" data-mact="copyids">Copy student IDs</button>'
+              : '') +
             (can('sessions') && window.YES_ADMIN?.it
               ? '<button class="btn" data-mact="attendance">Attendance</button>'
               : '') +
@@ -886,6 +889,9 @@ function renderMentor() {
     if (a === 'roscheck') return openRosterCheck();
     if (a === 'logins') return can('logins') ? openLogins() : toast("You don't have access to logins. Ask I.T.");
     if (a === 'coverage') return openCoverage();
+    if (a === 'psread') return openPsRead();
+    if (a === 'pspass') return openPsPrint();
+    if (a === 'copyids') return openCopyIds();
     if (a === 'attendance') return window.YES_ADMIN?.it ? openAttendance() : null; // attendance import: IT page only
     if (a === 'overview') return dirPage() ? setView('director') : openOverview();
     if (a === 'report') return openReport();
