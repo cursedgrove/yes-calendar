@@ -197,19 +197,19 @@ function psCheck() {
     m = attMatch(list.map((p) => ({ name: p.psName, p })));
   PS.match = m;
   const missed = list.length - m.hits.length - m.unsure.length;
-  out.innerHTML = `<h4 style="margin:12px 0 4px">${list.length} pass${list.length === 1 ? '' : 'es'} read · ${m.hits.length} matched to IYT students</h4>
-    ${missed ? `<div class="muted sm">${missed} didn't match anyone on the rosters (left out).</div>` : ''}
-    <table class="team-tbl" style="margin-top:6px"><thead><tr><th></th><th>Student</th><th>Mentor</th><th>ID · grade</th><th>Schedule</th></tr></thead><tbody>
+  out.innerHTML = `<h4 style="margin:12px 0 4px">${list.length} pass${list.length === 1 ? '' : 'es'} read · ${m.hits.length} matched to ${IS_ADMIN ? 'IYT students' : 'your students'}</h4>
+    ${missed ? `<div class="muted sm">${missed} didn't match ${IS_ADMIN ? 'anyone on the rosters' : 'your students'} (left out).</div>` : ''}
+    <table class="team-tbl" style="margin-top:6px"><thead><tr><th></th><th>Student</th>${IS_ADMIN ? '<th>Mentor</th>' : ''}<th>ID · grade</th><th>Schedule</th></tr></thead><tbody>
     ${m.hits
       .map(
         (h) =>
-          `<tr><td><input type="checkbox" data-psh="${h.s.id}" checked></td><td>${esc(h.s.name)}<div class="muted sm">${esc(h.row.name)}</div></td><td>${esc(mentorLabel(h.s.mentor))}</td><td>${esc(h.row.p.idnum)} · ${esc(h.row.p.grade)}</td><td class="sm" style="white-space:pre-line">${esc(psRowsText(h.row.p.rows))}</td></tr>`,
+          `<tr><td><input type="checkbox" data-psh="${h.s.id}" checked></td><td>${esc(h.s.name)}<div class="muted sm">${esc(h.row.name)}</div></td>${IS_ADMIN ? `<td>${esc(mentorLabel(h.s.mentor))}</td>` : ''}<td>${esc(h.row.p.idnum)} · ${esc(h.row.p.grade)}</td><td class="sm" style="white-space:pre-line">${esc(psRowsText(h.row.p.rows))}</td></tr>`,
       )
       .join('')}
     ${m.unsure
       .map(
         (u, i) =>
-          `<tr><td></td><td colspan="2"><select data-psu="${i}"><option value="">leave out</option>${u.opts.map((o) => `<option value="${o.id}">${esc(o.name)} (${esc(mentorLabel(o.mentor))})</option>`).join('')}</select><div class="muted sm">${esc(u.row.name)}</div></td><td>${esc(u.row.p.idnum)} · ${esc(u.row.p.grade)}</td><td class="sm" style="white-space:pre-line">${esc(psRowsText(u.row.p.rows))}</td></tr>`,
+          `<tr><td></td><td colspan="${IS_ADMIN ? 2 : 1}"><select data-psu="${i}"><option value="">leave out</option>${u.opts.map((o) => `<option value="${o.id}">${esc(o.name)} (${esc(mentorLabel(o.mentor))})</option>`).join('')}</select><div class="muted sm">${esc(u.row.name)}</div></td><td>${esc(u.row.p.idnum)} · ${esc(u.row.p.grade)}</td><td class="sm" style="white-space:pre-line">${esc(psRowsText(u.row.p.rows))}</td></tr>`,
       )
       .join('')}
     </tbody></table>
@@ -304,7 +304,7 @@ function openPsPrint() {
       <div id="pp_list" style="max-height:52vh;overflow:auto;margin-top:8px">${studs
         .map(
           (s) =>
-            `<label class="row sm" data-ppn="${esc(s.name.toLowerCase())}" style="gap:8px;padding:3px 0"><input type="checkbox" data-pp="${s.id}"><span style="flex:1">${esc(s.name)}</span><span class="muted">${esc(mentorLabel(s.mentor))}</span></label>`,
+            `<label class="row sm" data-ppn="${esc(s.name.toLowerCase())}" style="gap:8px;padding:3px 0"><input type="checkbox" data-pp="${s.id}"><span style="flex:1">${esc(s.name)}</span>${IS_ADMIN ? `<span class="muted">${esc(mentorLabel(s.mentor))}</span>` : ''}</label>`,
         )
         .join('')}</div>
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" id="pp_go">Print passes</button><span class="muted sm" id="pp_n"></span></div>
@@ -526,4 +526,25 @@ function psClassAt(s, d) {
   for (const [k, t] of Object.entries(bells)) if (k !== 'L' && t <= hm && t > at) [per, at] = [k, t];
   const r = per && p.rows.find((x) => x.per === per);
   return r ? `P${r.per} · ${r.code} · ${r.teacher}${r.room ? ' · ' + r.room : ''}` : '';
+}
+
+/* ---------- Quick IDs: print a pass for each pinned student (today's date) ---------- */
+function psPrintPins() {
+  const pins = pinsGet();
+  if (!pins.length) return openPsPrint();
+  const all = psAll(),
+    studs = Mall().students;
+  const found = pins.map((p) => studs.find((s) => s.name.toLowerCase() === p.name.toLowerCase())).filter(Boolean),
+    ok = found.filter((s) => all[psKey(s)]),
+    miss = pins.filter((p) => !ok.some((s) => s.name.toLowerCase() === p.name.toLowerCase())).map((p) => p.name);
+  if (!ok.length)
+    return toast(
+      `No saved schedule for ${miss.length === 1 ? miss[0] : 'these students'} yet. Use "Read passes" first.`,
+      {
+        duration: 6000,
+      },
+    );
+  psPrint(ok, new Date());
+  if (miss.length)
+    toast(`Left out (no saved schedule yet): ${miss.join(', ')}. Use "Read passes" to add them.`, { duration: 8000 });
 }
