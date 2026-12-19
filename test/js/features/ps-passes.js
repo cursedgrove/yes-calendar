@@ -362,14 +362,14 @@ function psPassHtml(s, p, d) {
   const box = '<span class="ck"></span>';
   return `<div class="pass">
     <div class="sch">${esc(p.school || s.school || '')}</div>
-    <div class="ses">Mentorship session</div>
+    <div class="ses">Mentorship Session</div>
     <div class="dt">${psDate(d)}</div>
     <div class="b">Please send the student below to the Other</div>
     <div>Attn: IYT</div>
     <div><b>Student ID:</b> ${esc(p.idnum || s.idnum || '')}</div>
     <div><b>Name:</b> ${esc(p.psName || s.name)}</div>
     <div><b>Grade:</b> ${esc(p.grade || s.grade || '')}</div>
-    <div class="opts">Time: ${box} Now ${box} Any ${box} Beg Period ${box} End Period</div>
+    <div class="opts first">Time: ${box} Now ${box} Any ${box} Beg Period ${box} End Period</div>
     <div class="opts">Other: ${box} With Belongings ${box} Message only</div>
     <hr>
     <table>${p.rows.map((r) => `<tr><td>${esc(r.per)}(${esc(r.term)})</td><td>${esc(r.code)}</td><td>${esc(r.teacher)}</td><td>${esc(r.room)}</td></tr>`).join('')}</table>
@@ -381,26 +381,29 @@ function psPrint(studs, d) {
     passes = studs.map((s) => psPassHtml(s, all[psKey(s)], d));
   const w = window.open('', '_blank');
   if (!w) return toast('Allow pop-ups for this site to print passes');
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Passes ${psDate(d)}</title><style>
-  @page { size: letter; margin: 0.4in; }
+  // sizes measured from a PowerSchool "Multiple Call Slips" print: slip 3.63in wide, classes at 0.09 / 0.70 / 2.09 / 3.12in
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Multiple Call Slips</title><style>
+  @page { margin: 0.5in; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }
   .bar0 { padding: 10px; display: flex; gap: 8px; justify-content: flex-end; }
   .bar0 button { font: 14px Arial; padding: 6px 14px; border: 1px solid #888; border-radius: 6px; background: #fff; cursor: pointer; }
-  .sheet { display: grid; grid-template-columns: 3.6in 3.6in; gap: 0.25in; justify-content: center; align-items: start; }
-  .pass { border: 1px solid #000; padding: 0.08in 0.08in 0.1in; font-size: 7pt; line-height: 1.75; break-inside: avoid; page-break-inside: avoid; }
-  .sch { text-align: center; font-weight: bold; font-size: 12.5pt; line-height: 1.4; margin-top: 0.04in; }
-  .ses { text-align: center; font-weight: bold; font-size: 6.5pt; }
-  .dt { text-align: center; font-size: 6.5pt; }
+  .sheet { display: flex; flex-wrap: wrap; gap: 0.2in; align-items: flex-start; }
+  .pass { width: 3.63in; border: 1px solid #000; padding: 0.1in 0.06in 0.12in; font-size: 8pt; line-height: 13.5pt; break-inside: avoid; page-break-inside: avoid; }
+  .sch { text-align: center; font-weight: bold; font-size: 14pt; line-height: 17pt; margin: 0.02in 0 0.02in; }
+  .ses { text-align: center; font-weight: bold; font-size: 7.5pt; line-height: 14pt; }
+  .dt { text-align: center; font-size: 7.5pt; line-height: 12pt; }
   .b { font-weight: bold; }
-  .opts { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; font-size: 6.5pt; }
-  .ck { display: inline-block; width: 10px; height: 10px; border: 1px solid #555; border-radius: 3px; margin-left: 4px; }
-  .opts .ck:first-child { margin-left: 2px; }
-  hr { border: 0; border-top: 1px solid #000; margin: 6px 0 8px; }
-  table { border-collapse: collapse; width: 100%; font-size: 7pt; }
-  td { padding: 0 2px; line-height: 1.75; }
-  td:nth-child(1) { width: 17%; } td:nth-child(2) { width: 38%; } td:nth-child(3) { width: 33%; } td:nth-child(4) { width: 12%; }
-  .foot { margin-top: 8px; }
+  .opts { display: flex; align-items: center; flex-wrap: wrap; font-size: 8pt; line-height: 13.7pt; }
+  .ck { display: inline-block; width: 0.13in; height: 0.13in; border: 1px solid #444; border-radius: 2px; margin: 0 0.06in 0 0.07in; }
+  .opts .ck:first-child { margin-left: 0.05in; }
+  .opts.first { margin-top: 0.1in; }
+  hr { border: 0; border-top: 1px solid #999; margin: 0.05in 0 0.11in; }
+  table { border-collapse: collapse; font-size: 9pt; table-layout: fixed; width: 3.49in; }
+  td { padding: 0 0 0 0.03in; line-height: 13pt; white-space: nowrap; overflow: hidden; }
+  td:nth-child(1) { width: 0.61in; } td:nth-child(2) { width: 1.39in; } td:nth-child(3) { width: 1.03in; }
+  .foot { margin-top: 0.1in; }
+  .foot .ck:first-child { margin-left: 0.03in; }
   @media print { .bar0 { display: none; } }
   </style></head><body>
   <div class="bar0"><button onclick="window.close()">Close</button><button onclick="window.print()">Print / Save as PDF</button></div>
