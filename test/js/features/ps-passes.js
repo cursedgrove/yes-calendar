@@ -462,17 +462,56 @@ async function openCopyIds() {
     toast(`Copied ${$('#ci_n').textContent}`);
   };
   show();
-  // IDs aren't on the team Sheet: read them off every mentor's planner tab (same as Quick IDs)
-  if (typeof teamIdsLoad === 'function' && syncOn()) {
-    TEAM_IDS_AT = 0;
-    try {
-      await teamIdsLoad();
-    } catch {
-      /* show what we have */
-    }
-    teamIdsApply();
+  // IDs aren't on the team Sheet: read them off every mentor's planner tab, 3 at a time, filling in as each one comes back
+  if (!syncOn()) {
+    $('#ci_st').textContent = '';
+    return;
   }
-  if ($('#ci_st')) $('#ci_st').textContent = '';
+  // planner tabs read in the last 10 minutes (Quick IDs, or this window before): use those
+  for (const [m, hit] of PIN_ROSTER)
+    if (Date.now() - hit.at < 10 * 60000)
+      for (const r of hit.list) if (r.idnum) TEAM_IDS.set(plNorm(r.name), String(r.idnum).trim());
+  teamIdsApply();
+  show();
+  const mentors = [
+      ...new Set(
+        Mall()
+          .students.filter((s) => s.active !== false && !psIdOf(s))
+          .map((s) => s.mentor)
+          .filter(Boolean),
+      ),
+    ].filter((m) => !(PIN_ROSTER.get(m) && Date.now() - PIN_ROSTER.get(m).at < 10 * 60000)),
+    total = mentors.length;
+  let done = 0;
+  const step = () => {
+    if ($('#ci_st')) $('#ci_st').textContent = done < total ? `Reading planner tabs for IDs… ${done} of ${total}` : '';
+  };
+  step();
+  const one = async (m) => {
+    try {
+      const j = await syncCall({ action: 'planner-live', name: m });
+      const list = liveCheckins(
+        (j.tabs || []).filter((t) => t.name.toLowerCase() === m.toLowerCase()),
+        [],
+      ).newStu;
+      for (const r of list) if (r.idnum) TEAM_IDS.set(plNorm(r.name), String(r.idnum).trim());
+      PIN_ROSTER.set(m, { at: Date.now(), list });
+    } catch {
+      /* that mentor has no planner tab */
+    }
+    done++;
+    teamIdsApply();
+    step();
+    show();
+  };
+  const queue = mentors.slice();
+  await Promise.all(
+    [1, 2, 3].map(async () => {
+      while (queue.length) await one(queue.shift());
+    }),
+  );
+  TEAM_IDS_AT = Date.now();
+  step();
   show();
 }
 
