@@ -381,15 +381,20 @@ function psPrint(studs, d) {
     passes = studs.map((s) => psPassHtml(s, all[psKey(s)], d));
   const w = window.open('', '_blank');
   if (!w) return toast('Allow pop-ups for this site to print passes');
+  // the line the browser prints on top of PowerSchool's slips: "12/18/26, 5:02 PM   Multiple Call Slips"
+  const now = new Date(),
+    stamp = `${now.getMonth() + 1}/${now.getDate()}/${String(now.getFullYear()).slice(2)}, ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
   // sizes measured from a PowerSchool "Multiple Call Slips" print (slip 3.63in wide, classes at 0.09 / 0.70 / 2.09 / 3.12in),
   // then zoomed 1 cm bigger (zoom: 1.1085 on .pass)
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Multiple Call Slips</title><style>
-  @page { size: letter; margin: 0.18in; }
+  @page { size: letter; margin: 0.28in 0.18in 0.1in;
+    @top-left { content: '${stamp}'; font: 7.5pt Arial, sans-serif; vertical-align: middle; }
+    @top-center { content: 'Multiple Call Slips'; font: 7.5pt Arial, sans-serif; vertical-align: middle; } }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }
   .bar0 { padding: 10px; display: flex; gap: 8px; justify-content: flex-end; }
   .bar0 button { font: 14px Arial; padding: 6px 14px; border: 1px solid #888; border-radius: 6px; background: #fff; cursor: pointer; }
-  .sheet { display: flex; flex-wrap: wrap; gap: 0.05in; align-items: flex-start; justify-content: center; }
+  .sheet { display: flex; flex-wrap: wrap; gap: 0.04in; align-items: flex-start; justify-content: center; }
   .pass { zoom: 1.1085; width: 3.63in; border: 1px solid #000; padding: 0.1in 0.06in 0.12in; font-size: 8pt; line-height: 13.5pt; break-inside: avoid; page-break-inside: avoid; }
   .sch { text-align: center; font-weight: bold; font-size: 14pt; line-height: 17pt; margin: 0.02in 0 0.02in; }
   .ses { text-align: center; font-weight: bold; font-size: 7.5pt; line-height: 14pt; }
