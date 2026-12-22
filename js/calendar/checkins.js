@@ -55,7 +55,7 @@ function checkinOccs(rs, re) {
       exdates: [],
       reminders: [],
       checklist: [],
-      location: '',
+      location: typeof psClassAt === 'function' ? psClassAt(s, d) : '',
       description: '',
       status: 'free',
       starred: false,

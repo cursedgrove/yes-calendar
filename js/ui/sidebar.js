@@ -212,7 +212,11 @@ function renderPins() {
   });
   el.innerHTML = `<div class="card"><h4 style="display:flex;justify-content:space-between;align-items:center"><span>Quick IDs</span>${pins.length ? `<span class="row" style="gap:8px">${pins.some((p) => p.id) ? '<button class="linkbtn sm" id="pinAll">Copy all</button>' : ''}<button class="linkbtn sm" id="pinClear">Clear</button></span>` : ''}</h4>
     <input id="pinQ" placeholder="Find a student" autocomplete="off" style="width:100%"><div id="pinRes"></div>
-    <div style="margin-top:4px">${pins.map((p, i) => `<div class="pin-row"><span class="nm" title="${esc(p.name)}${p.mentor ? ' · ' + esc(p.mentor) : ''}">${esc(p.name)}</span>${p.id ? `<span class="id" data-pcopy="${esc(p.id)}" title="Copy">${esc(p.id)}</span>` : '<span class="muted sm">no ID</span>'}<button class="iconbtn sm" data-prm="${i}" title="Remove">✕</button></div>`).join('')}</div></div>`;
+    <div style="margin-top:4px">${pins.map((p, i) => `<div class="pin-row"><span class="nm" title="${esc(p.name)}${p.mentor ? ' · ' + esc(p.mentor) : ''}">${esc(p.name)}</span>${p.id ? `<span class="id" data-pcopy="${esc(p.id)}" title="Copy">${esc(p.id)}</span>` : '<span class="muted sm">no ID</span>'}<button class="iconbtn sm" data-prm="${i}" title="Remove">✕</button></div>`).join('')}</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="pinPass" title="${pins.length ? 'Print a pass for each student above' : 'Pick students to print passes for'}">${pins.length ? `Print ${pins.length === 1 ? 'pass' : pins.length + ' passes'}` : 'Print passes'}</button><button class="btn sm" id="pinRead" title="Read the passes saved as PDF from PowerSchool">Read passes</button>${window.YES_ADMIN?.it ? '<button class="btn sm" id="pinIds" title="Every student ID, all campuses">Copy all IDs</button>' : ''}</div></div>`;
+  $('#pinPass') && ($('#pinPass').onclick = () => psPrintPins());
+  $('#pinRead') && ($('#pinRead').onclick = () => openPsRead());
+  $('#pinIds') && ($('#pinIds').onclick = () => openCopyIds());
   $$('#pins [data-pcopy]').forEach((b) => {
     b.onclick = () => copyId(b.dataset.pcopy);
   });
