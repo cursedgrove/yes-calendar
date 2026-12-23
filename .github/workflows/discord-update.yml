@@ -24,12 +24,13 @@ jobs:
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           MSG: ${{ github.event.head_commit.message }}
-          WHO: ${{ github.event.head_commit.author.name }}
-          URL: ${{ github.event.head_commit.url }}
+          WHO: ${{ github.event.head_commit.author.name || github.actor }}
+          URL: ${{ github.event.head_commit.url || 'https://cursedgrove.github.io/yes-calendar/' }}
         run: |
           if [ -z "$DISCORD_WEBHOOK" ]; then echo "No DISCORD_WEBHOOK secret set, skipping"; exit 0; fi
           # first line = title, the rest = details; drop the "Pushed live from the I.T. page." line
           TITLE=$(printf '%s\n' "$MSG" | head -n1)
+          [ -z "$TITLE" ] && TITLE="Test message: Discord updates are set up."
           BODY=$(printf '%s\n' "$MSG" | tail -n +2 | grep -v '^Pushed live from the I.T. page.$' | sed '/./,$!d')
           jq -n --arg t "$TITLE" --arg b "$BODY" --arg u "$URL" --arg w "$WHO" '{
             username: "Reginald",
