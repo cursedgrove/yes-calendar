@@ -93,7 +93,7 @@ function showLogin(msg) {
     it: 'I.T. sign in',
   }[mode];
   const sub = {
-    mentor: 'Use your first name and code provided by admin. You will be able to create a password after.',
+    mentor: 'Use your first name and your password. The first time, use the passcode your admin gave you.',
     admin: 'Enter the admin code to see every mentor.',
     director:
       'Enter your director code (I.T. gives it to you). You get the director dashboard plus everything on the admin page.',
