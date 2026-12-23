@@ -479,46 +479,27 @@ function applyTheme() {
   startDecor(t.season ? key : '', S.settings.decor || 'animated');
 }
 
-/* ---------- seasonal decorations: falling snow, leaves and bats, petals, summer bubbles (animated or still) ---------- */
-const DECOR = { run: 0, raf: 0, kind: '', mode: '' };
-function startDecor(kind, mode) {
-  // "Animated" is the person's own pick in the Theme menu, so it animates even when the computer has animation effects turned off
-  if (DECOR.kind === kind && DECOR.mode === mode && (kind ? $('#decor') : true)) return;
-  DECOR.kind = kind;
-  DECOR.mode = mode;
-  DECOR.run++;
-  cancelAnimationFrame(DECOR.raf);
-  let cv = $('#decor');
-  if (!kind || mode === 'off') {
-    cv?.remove();
-    return;
-  }
-  if (!cv) {
-    cv = document.createElement('canvas');
-    cv.id = 'decor';
-    cv.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(cv);
-  }
-  const ctx = cv.getContext('2d'),
-    run = DECOR.run,
-    dpr = Math.min(2, devicePixelRatio || 1);
-  const size = () => {
-    cv.width = innerWidth * dpr;
-    cv.height = innerHeight * dpr;
-    cv.style.width = innerWidth + 'px';
-    cv.style.height = innerHeight + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
-  size();
-  addEventListener('resize', () => {
-    if (run === DECOR.run) {
-      size();
-      if (mode === 'still') draw(0);
-    }
-  });
-  const W = () => innerWidth,
-    H = () => innerHeight,
-    R = (a, b) => a + Math.random() * (b - a);
+/* ---------- seasonal decorations: falling snow, leaves and bats, petals, summer bubbles (animated or still) ----------
+ * The drawing runs in a background worker (OffscreenCanvas) when the browser has one, so syncing or drawing
+ * the calendar can't make it stutter. Emoji are drawn once into small pictures and reused every frame.
+ * decorEngine must not use anything outside itself: the same code runs in the worker and, as a fallback, here. */
+const DECOR = { run: 0, kind: '', mode: '', light: null, eng: null, worker: null, cv: null };
+function decorEngine(cv, o) {
+  const ctx = cv.getContext('2d');
+  let W = o.w,
+    H = o.h,
+    dpr = o.dpr,
+    light = o.light,
+    hidden = false,
+    stopped = false,
+    raf = 0;
+  const R = (a, b) => a + Math.random() * (b - a),
+    pick = (p) => p[Math.floor(Math.random() * p.length)];
+  const frame =
+    typeof requestAnimationFrame === 'function'
+      ? (f) => requestAnimationFrame(f)
+      : (f) => setTimeout(() => f(performance.now()), 16);
+  const unframe = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout;
   const kinds = {
     christmas: {
       n: 55,
@@ -561,7 +542,7 @@ function startDecor(kind, mode) {
     fall: {
       n: 22,
       make: () => ({
-        t: Math.random() < 0.55 ? '🍂' : '🍁',
+        t: pick(['🍂', '🍁']),
         vy: R(0.3, 0.8),
         vx: R(-0.4, 0.4),
         sway: R(0.8, 2),
@@ -608,75 +589,196 @@ function startDecor(kind, mode) {
       }),
     },
   };
-  const K = kinds[kind];
-  if (!K) return;
-  const ps = Array.from({ length: Math.round(K.n * Math.min(1.5, W() / 1300)) }, () => ({
-    ...K.make(),
-    x: R(0, W()),
-    y: R(0, H()),
-    ph: R(0, 6.28),
-  }));
-  const one = (p, t) => {
-    ctx.globalAlpha = p.a;
-    if (p.t === 'dot') {
-      ctx.fillStyle = document.documentElement.dataset.theme === 'latte' ? '#9fc3e3' : '#ffffff';
-      ctx.beginPath();
-      ctx.arc(p.x + Math.sin(t / 900 + p.ph) * 6 * p.sway, p.y, p.r, 0, 6.28);
-      ctx.fill();
-      return;
-    }
-    if (p.t === 'bubble') {
-      ctx.strokeStyle = '#4fb3d9';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(p.x + Math.sin(t / 1100 + p.ph) * 5 * p.sway, p.y, p.r, 0, 6.28);
-      ctx.stroke();
-      return;
-    }
-    ctx.save();
-    ctx.translate(p.x + Math.sin(t / 1000 + p.ph) * 8 * p.sway, p.y);
-    if (p.rot != null) ctx.rotate(p.rot);
-    ctx.font = `${p.s}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = p.t === '❄' && document.documentElement.dataset.theme === 'latte' ? '#7fb0dc' : '#fff';
-    ctx.fillText(p.t, 0, 0);
-    ctx.restore();
+  const K = kinds[o.kind];
+  if (!K) return null;
+  // emoji pictures, made once per emoji + size (+ light/dark for the snowflake)
+  const sprites = new Map();
+  const newCanvas = (w, h) => {
+    if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(w, h);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
   };
+  function sprite(t, s) {
+    const key = t + '|' + s + '|' + (t === '❄' ? light : '') + '|' + dpr;
+    let sp = sprites.get(key);
+    if (sp) return sp;
+    const px = Math.ceil(s * 1.5 * dpr),
+      c = newCanvas(px, px),
+      g = c.getContext('2d');
+    g.font = `${s * dpr}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = t === '❄' && light ? '#7fb0dc' : '#fff';
+    g.fillText(t, px / 2, px / 2);
+    sp = { c, w: px / dpr };
+    sprites.set(key, sp);
+    return sp;
+  }
+  const ps = Array.from({ length: Math.round(K.n * Math.min(1.5, W / 1300)) }, () => {
+    const p = { ...K.make(), x: R(0, W), y: R(0, H), ph: R(0, 6.28) };
+    p.s = Math.round(p.s); // whole sizes so the pictures get reused
+    return p;
+  });
+  function size() {
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
   function draw(t) {
-    ctx.clearRect(0, 0, W(), H());
-    for (const p of ps) one(p, t);
+    ctx.clearRect(0, 0, W, H);
+    const dot = light ? '#9fc3e3' : '#ffffff';
+    for (const p of ps) {
+      ctx.globalAlpha = p.a;
+      if (p.t === 'dot') {
+        ctx.fillStyle = dot;
+        ctx.beginPath();
+        ctx.arc(p.x + Math.sin(t / 900 + p.ph) * 6 * p.sway, p.y, p.r, 0, 6.28);
+        ctx.fill();
+      } else if (p.t === 'bubble') {
+        ctx.strokeStyle = '#4fb3d9';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(p.x + Math.sin(t / 1100 + p.ph) * 5 * p.sway, p.y, p.r, 0, 6.28);
+        ctx.stroke();
+      } else {
+        const sp = sprite(p.t, p.s),
+          x = p.x + Math.sin(t / 1000 + p.ph) * 8 * p.sway;
+        if (p.rot != null) {
+          ctx.save();
+          ctx.translate(x, p.y);
+          ctx.rotate(p.rot);
+          ctx.drawImage(sp.c, -sp.w / 2, -sp.w / 2, sp.w, sp.w);
+          ctx.restore();
+        } else ctx.drawImage(sp.c, x - sp.w / 2, p.y - sp.w / 2, sp.w, sp.w);
+      }
+    }
     ctx.globalAlpha = 1;
   }
-  if (mode === 'still') {
-    draw(0);
-    return;
-  }
-  let last = performance.now();
-  const tick = (now) => {
-    if (run !== DECOR.run) return;
-    const dt = Math.min(3, (now - last) / 16.7);
+  let last = 0;
+  function tick(now) {
+    if (stopped) return;
+    // move by the real time passed (so a slow frame doesn't slow the fall), but don't jump after a long pause
+    const dt = last ? Math.min(2.5, (now - last) / 16.667) : 1;
     last = now;
-    if (!document.hidden) {
+    if (!hidden) {
       for (const p of ps) {
         p.y += p.vy * dt;
         p.x += p.vx * dt;
         if (p.rot != null) p.rot += p.vr * dt;
-        if (p.vy > 0 && p.y > H() + 20) {
+        if (p.vy > 0 && p.y > H + 20) {
           p.y = -20;
-          p.x = R(0, W());
+          p.x = R(0, W);
         }
         if (p.vy < 0 && p.y < -20) {
-          p.y = H() + 20;
-          p.x = R(0, W());
+          p.y = H + 20;
+          p.x = R(0, W);
         }
-        if (p.x > W() + 30) p.x = -30;
-        if (p.x < -30) p.x = W() + 30;
+        if (p.x > W + 30) p.x = -30;
+        if (p.x < -30) p.x = W + 30;
       }
       draw(now);
-    }
-    DECOR.raf = requestAnimationFrame(tick);
+    } else last = 0;
+    raf = frame(tick);
+  }
+  size();
+  if (o.mode === 'still') draw(0);
+  else raf = frame(tick);
+  return {
+    resize(w, h, d) {
+      W = w;
+      H = h;
+      if (d && d !== dpr) {
+        dpr = d;
+        sprites.clear();
+      }
+      size();
+      if (o.mode === 'still') draw(0);
+    },
+    light(v) {
+      light = v;
+      if (o.mode === 'still') draw(0);
+    },
+    hidden(v) {
+      hidden = v;
+    },
+    stop() {
+      stopped = true;
+      unframe(raf);
+    },
   };
-  DECOR.raf = requestAnimationFrame(tick);
+}
+// the worker: runs decorEngine on the canvas handed to it
+function decorWorker() {
+  if (DECOR.worker !== null) return DECOR.worker;
+  DECOR.worker = false;
+  try {
+    if (typeof OffscreenCanvas !== 'function' || !HTMLCanvasElement.prototype.transferControlToOffscreen) return false;
+    const src = `'use strict';const decorEngine=${decorEngine.toString()};let eng=null;
+      onmessage=(e)=>{const m=e.data;if(m.go){eng&&eng.stop();eng=decorEngine(m.canvas,m.o);return}
+      if(!eng)return;if(m.resize)eng.resize(m.w,m.h,m.dpr);if('light' in m)eng.light(m.light);if('hidden' in m)eng.hidden(m.hidden);if(m.stop){eng.stop();eng=null}};`;
+    DECOR.worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  } catch {
+    DECOR.worker = false;
+  }
+  return DECOR.worker;
+}
+const decorSend = (m) => {
+  if (DECOR.eng === 'worker') DECOR.worker && DECOR.worker.postMessage(m);
+  else if (DECOR.eng) {
+    if (m.resize) DECOR.eng.resize(m.w, m.h, m.dpr);
+    if ('light' in m) DECOR.eng.light(m.light);
+    if ('hidden' in m) DECOR.eng.hidden(m.hidden);
+  }
+};
+let decorListening = false;
+function startDecor(kind, mode) {
+  // "Animated" is the person's own pick in the Theme menu, so it animates even when the computer has animation effects turned off
+  const light = document.documentElement.dataset.theme === 'latte';
+  if (DECOR.kind === kind && DECOR.mode === mode && (kind ? DECOR.cv && DECOR.cv.isConnected : true)) {
+    if (DECOR.light !== light) {
+      DECOR.light = light;
+      decorSend({ light });
+    }
+    return;
+  }
+  DECOR.kind = kind;
+  DECOR.mode = mode;
+  DECOR.light = light;
+  // stop the old one; a canvas given to a worker can't be reused, so make a new one each time
+  if (DECOR.eng === 'worker') DECOR.worker && DECOR.worker.postMessage({ stop: true });
+  else if (DECOR.eng) DECOR.eng.stop();
+  DECOR.eng = null;
+  DECOR.cv?.remove();
+  DECOR.cv = null;
+  if (!kind || mode === 'off') return;
+  const cv = document.createElement('canvas');
+  cv.id = 'decor';
+  cv.setAttribute('aria-hidden', 'true');
+  cv.style.width = '100vw';
+  cv.style.height = '100vh';
+  document.body.appendChild(cv);
+  DECOR.cv = cv;
+  const o = { kind, mode, light, w: innerWidth, h: innerHeight, dpr: Math.min(2, devicePixelRatio || 1) },
+    wk = decorWorker();
+  if (wk) {
+    try {
+      const off = cv.transferControlToOffscreen();
+      wk.postMessage({ go: true, canvas: off, o }, [off]);
+      DECOR.eng = 'worker';
+    } catch {
+      DECOR.eng = null;
+    }
+  }
+  if (!DECOR.eng) DECOR.eng = decorEngine(cv, o);
+  if (!decorListening) {
+    decorListening = true;
+    addEventListener('resize', () =>
+      decorSend({ resize: true, w: innerWidth, h: innerHeight, dpr: Math.min(2, devicePixelRatio || 1) }),
+    );
+    document.addEventListener('visibilitychange', () => decorSend({ hidden: document.hidden }));
+  }
 }
 
 /* ---------- the Theme button: pick a look, and whether seasonal decorations move ---------- */
