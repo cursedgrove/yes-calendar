@@ -1,0 +1,45 @@
+# Posts to Discord when the real site gets an update (index/admin/it/director pages, css/, js/).
+# Test-site changes (test*.html, test/) don't post.
+# Needs a repo secret named DISCORD_WEBHOOK: the webhook link from Discord
+# (Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL).
+name: Tell Discord about updates
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'admin.html'
+      - 'it.html'
+      - 'director.html'
+      - 'css/**'
+      - 'js/**'
+  workflow_dispatch:
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post the update to Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          MSG: ${{ github.event.head_commit.message }}
+          WHO: ${{ github.event.head_commit.author.name }}
+          URL: ${{ github.event.head_commit.url }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then echo "No DISCORD_WEBHOOK secret set, skipping"; exit 0; fi
+          # first line = title, the rest = details; drop the "Pushed live from the I.T. page." line
+          TITLE=$(printf '%s\n' "$MSG" | head -n1)
+          BODY=$(printf '%s\n' "$MSG" | tail -n +2 | grep -v '^Pushed live from the I.T. page.$' | sed '/./,$!d')
+          jq -n --arg t "$TITLE" --arg b "$BODY" --arg u "$URL" --arg w "$WHO" '{
+            username: "Reginald",
+            embeds: [{
+              title: "New Reginald update",
+              description: ($t + (if $b == "" then "" else "\n\n" + $b end) + "\n\nReload Reginald (or click **A new version is ready**) to get it."),
+              url: $u,
+              color: 2245271,
+              footer: { text: ("Pushed by " + $w) },
+              timestamp: (now | todate)
+            }]
+          }' > payload.json
+          curl -sS -f -H "Content-Type: application/json" -d @payload.json "$DISCORD_WEBHOOK"
